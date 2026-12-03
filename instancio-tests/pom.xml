@@ -24,7 +24,7 @@
         <version.assertj>3.27.7</version.assertj>
         <version.equalsverifier>4.5.2</version.equalsverifier>
         <version.lombok>1.18.48</version.lombok>
-        <version.mockito>5.24.0</version.mockito>
+        <version.mockito>5.25.0</version.mockito>
         <!-- plugins -->
         <version.maven-dependency-plugin>3.11.0</version.maven-dependency-plugin>
         <version.byte.buddy>1.18.17</version.byte.buddy>
