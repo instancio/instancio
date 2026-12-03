@@ -59,7 +59,7 @@
         <version.hibernate.validator>9.2.0.Final</version.hibernate.validator>
         <version.highlight.js>11.11.1</version.highlight.js>
         <version.jackson>3.3.0</version.jackson>
-        <version.groovy>6.0.0</version.groovy>
+        <version.groovy>6.0.1</version.groovy>
         <version.jakarta.persistence>3.2.0</version.jakarta.persistence>
         <version.jakarta.validation>3.1.1</version.jakarta.validation>
         <version.jspecify>1.0.1</version.jspecify>
@@ -75,20 +75,20 @@
         <version.jacoco-maven-plugin>0.8.16</version.jacoco-maven-plugin>
         <version.maven-bundle-plugin>6.2.0</version.maven-bundle-plugin>
         <version.maven-checkstyle-plugin>3.6.0</version.maven-checkstyle-plugin>
-        <version.checkstyle>14.4.0</version.checkstyle>
+        <version.checkstyle>14.5.0</version.checkstyle>
         <version.maven-compiler-plugin>3.16.0</version.maven-compiler-plugin>
         <version.maven-enforcer-plugin>3.7.0</version.maven-enforcer-plugin>
         <version.maven-gpg-plugin>3.2.8</version.maven-gpg-plugin>
         <version.maven-jar-plugin>3.5.1</version.maven-jar-plugin>
         <version.maven-javadoc-plugin>3.12.0</version.maven-javadoc-plugin>
         <version.maven-pmd-plugin>3.28.0</version.maven-pmd-plugin>
-        <version.pmd>7.29.0</version.pmd>
+        <version.pmd>7.30.0</version.pmd>
         <version.maven-release-plugin>3.3.1</version.maven-release-plugin>
         <version.maven-source-plugin>3.4.0</version.maven-source-plugin>
         <version.kover-maven-plugin>0.9.11</version.kover-maven-plugin>
         <version.sonar-maven-plugin>5.9.0.7382</version.sonar-maven-plugin>
         <version.versions-maven-plugin>2.25.3</version.versions-maven-plugin>
-        <version.flatten-maven-plugin>1.10.0</version.flatten-maven-plugin>
+        <version.flatten-maven-plugin>1.10.1</version.flatten-maven-plugin>
         <version.maven-clean-plugin>3.5.0</version.maven-clean-plugin>
         <version.maven-resources-plugin>3.5.0</version.maven-resources-plugin>
         <version.maven-install-plugin>3.2.0</version.maven-install-plugin>
