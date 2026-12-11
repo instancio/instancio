@@ -7,20 +7,24 @@
           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
   <mirrors>
-    <!-- Maven Central rate-limits GitHub-hosted runners with HTTP 429. -->
-    <mirror>
-      <!-- Not "central": Maven picks the credentials of the server with the mirror's id. -->
-      <id>google-maven-central</id>
-      <name>Google's mirror of Maven Central</name>
-      <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
-      <mirrorOf>central</mirrorOf>
-    </mirror>
+    <!-- Listed first: Maven uses the first mirror whose pattern matches. -->
     <mirror>
       <id>maven-default-http-blocker</id>
       <mirrorOf>external:http:*</mirrorOf>
       <name>Pseudo repository to mirror external repositories initially using HTTP.</name>
       <url>http://0.0.0.0/</url>
       <blocked>true</blocked>
+    </mirror>
+    <!--
+      Maven Central rate-limits GitHub-hosted runners with HTTP 429. "*" also catches the copies of
+      Central that some poms declare under another id, such as maven_central in gmavenplus-plugin.
+    -->
+    <mirror>
+      <!-- Not "central": Maven picks the credentials of the server with the mirror's id. -->
+      <id>google-maven-central</id>
+      <name>Google's mirror of Maven Central</name>
+      <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+      <mirrorOf>*</mirrorOf>
     </mirror>
   </mirrors>
 </settings>
