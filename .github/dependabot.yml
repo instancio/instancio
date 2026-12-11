@@ -1,9 +1,17 @@
 version: 2
-# Weekly and grouped, so there are fewer pull requests and fewer runs that download from Maven Central.
+# Maven Central rate-limits Dependabot with HTTP 429, so it reads versions from the same mirror as CI.
+registries:
+  google-maven-central:
+    type: maven-repository
+    url: https://maven-central.storage-download.googleapis.com/maven2
+    replaces-base: true
+# Weekly and grouped, so there are fewer pull requests and fewer CI runs.
 # Major updates stay separate, because they may need code changes.
 updates:
   - package-ecosystem: "maven"
     directory: "/"
+    registries:
+      - google-maven-central
     schedule:
       interval: "weekly"
     groups:
