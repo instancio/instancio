@@ -120,7 +120,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kotlin: [ '2.3.21', '2.4.0' ]
+        kotlin: [ '2.3.21', '2.4.21' ]
     env:
       KOTLIN_TEST_MODULES: >-
         instancio-tests/kotlin-tests/kotlin-test-support,
