@@ -27,6 +27,9 @@
                 <artifactId>kotlin-maven-plugin</artifactId>
                 <version>${version.kotlin}</version>
                 <configuration>
+                    <!-- Users need Kotlin 2.3 or later. Without these, every Kotlin update would raise that minimum. -->
+                    <languageVersion>2.3</languageVersion>
+                    <apiVersion>2.3</apiVersion>
                     <args>
                         <!-- required for certain kotlin.reflect APIs, e.g. `typeOf<T>().javaType` -->
                         <arg>-opt-in=kotlin.ExperimentalStdlibApi</arg>
