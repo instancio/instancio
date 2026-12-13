@@ -18,16 +18,13 @@ package org.instancio.internal.generator.domain.id.pol;
 import org.instancio.Random;
 import org.instancio.generator.GeneratorContext;
 import org.instancio.generator.specs.pol.NipSpec;
-import org.instancio.internal.util.Fail;
-import org.instancio.settings.Keys;
-import org.instancio.support.Log;
+import org.instancio.internal.util.NumberUtils;
 
 import java.util.List;
 
 public class NipGenerator extends WeightsModCheckGenerator implements NipSpec {
 
     private static final List<Integer> NIP_WEIGHTS = List.of(6, 5, 7, 2, 3, 4, 5, 6, 7);
-    private static final String FALLBACK = "123456321";
 
     public NipGenerator(final GeneratorContext context) {
         super(context);
@@ -46,28 +43,14 @@ public class NipGenerator extends WeightsModCheckGenerator implements NipSpec {
 
     @Override
     protected String payload(final Random random, final int length) {
-        final int maxGenerationAttempts = getContext().settings().get(Keys.MAX_GENERATION_ATTEMPTS);
-        for (int count = 0; count < maxGenerationAttempts; count++) {
-            final String payload = super.payload(random, length);
-            if (modulo(payload) < 10) {
-                return payload;
-            }
+        final String payload = super.payload(random, length);
+        if (modulo(payload) < 10) {
+            return payload;
         }
-
-        if (getContext().settings().get(Keys.FAIL_ON_MAX_GENERATION_ATTEMPTS_REACHED)) {
-            throw Fail.withUsageError(
-                    "Unable to generate a valid NIP within the maximum of %s attempts (configurable via '%s')",
-                    maxGenerationAttempts,
-                    Keys.MAX_GENERATION_ATTEMPTS.propertyKey());
-        }
-
-        Log.msg(Log.Category.MAX_GENERATION_ATTEMPTS,
-                "Max generation attempts ({}) reached (configurable via '{}'). " +
-                "Using static fallback Nip code.",
-                maxGenerationAttempts,
-                Keys.MAX_GENERATION_ATTEMPTS.propertyKey());
-
-        return FALLBACK;
+        // Remainder 10 has no check digit, so no NIP uses it. Every weight is coprime with 11,
+        // so changing one digit always changes the remainder.
+        final int last = NumberUtils.toDigitInt(payload.charAt(length - 1));
+        return payload.substring(0, length - 1) + (last + 1) % 10;
     }
 
     @Override
