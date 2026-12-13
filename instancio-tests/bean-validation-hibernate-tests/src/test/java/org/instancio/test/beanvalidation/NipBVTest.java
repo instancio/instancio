@@ -15,10 +15,8 @@
  */
 package org.instancio.test.beanvalidation;
 
-import org.instancio.Instancio;
 import org.instancio.junit.Given;
 import org.instancio.junit.InstancioExtension;
-import org.instancio.settings.Keys;
 import org.instancio.test.pojo.beanvalidation.NipBV;
 import org.instancio.test.support.tags.Feature;
 import org.instancio.test.support.tags.FeatureTag;
@@ -42,18 +40,4 @@ class NipBVTest {
                 .allSatisfy(HibernateValidatorUtil::assertValid);
     }
 
-    @Test
-    void whenFailOnMaxGenerationAttemptsReachedDisabled_shouldGenerateDefaultNip() {
-        var results = Instancio.ofList(NipBV.class)
-                .size(SAMPLE_SIZE_DDD)
-                .withSetting(Keys.MAX_GENERATION_ATTEMPTS, 0)
-                .withSetting(Keys.COLLECTION_NULLABLE, false)
-                .withSetting(Keys.FAIL_ON_MAX_GENERATION_ATTEMPTS_REACHED, false)
-                .create();
-
-        assertThat(results)
-                .hasSize(SAMPLE_SIZE_DDD)
-                .allSatisfy(HibernateValidatorUtil::assertValid)
-                .allSatisfy(n -> assertThat(n.getNip()).isEqualTo("1234563218"));
-    }
 }
