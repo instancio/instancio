@@ -61,6 +61,24 @@ class Ip4GeneratorTest extends AbstractGeneratorTestTemplate<String, Ip4Generato
     }
 
     @Test
+    void assertEntireCidrRangeForZeroPrefix() {
+        final Set<Integer> firstOctets = new HashSet<>();
+
+        generator.fromCidr("0.0.0.0/0");
+
+        for (int i = 0; i < Constants.SAMPLE_SIZE_DDDD; i++) {
+            final String result = generator.generate(random);
+            final String first = result.substring(0, result.indexOf('.'));
+            firstOctets.add(Integer.parseInt(first));
+        }
+
+        assertThat(firstOctets)
+                .contains(0)
+                .contains(255)
+                .hasSize(256);
+    }
+
+    @Test
     void fromCidrInvalidValue() {
         final String badInput = "foo";
         generator.fromCidr(badInput);
