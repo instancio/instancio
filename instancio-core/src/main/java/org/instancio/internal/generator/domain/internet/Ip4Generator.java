@@ -79,7 +79,8 @@ public class Ip4Generator extends AbstractGenerator<String> implements Ip4Spec {
                 (byte) Integer.parseInt(buf[2]),
                 (byte) Integer.parseInt(buf[3])};
 
-        final int value = 0xffffffff << (32 - Integer.parseInt(cidrValue[1]));
+        final int prefixLength = Integer.parseInt(cidrValue[1]);
+        final int value = (int) (0xffffffffL << (32 - prefixLength));
         final byte[] subnet = {
                 (byte) (value >>> 24),
                 (byte) (value >> 16 & 0xff),
