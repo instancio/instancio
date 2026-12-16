@@ -4,6 +4,8 @@ repo_url: https://github.com/instancio/instancio
 repo_name: instancio
 extra:
   latest_release: !ENV [LATEST_RELEASE, '0.0.0-LOCAL']
+  javadoc_core: https://www.javadocs.dev/org.instancio/instancio-core/latest
+  javadoc_junit: https://www.javadocs.dev/org.instancio/instancio-junit/latest
 copyright: '&copy; Instancio 2022-2026'
 edit_uri: ''  #disables edit button
 strict: true

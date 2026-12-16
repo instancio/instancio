@@ -4161,7 +4161,7 @@ public class AnnotationProcessorImpl implements AnnotationProcessor {
 Instancio will use methods marked with `@AnnotationHandler` to process the annotations.
 The first argument must be the annotation, and the second is the `GeneratorSpec`
 applicable to the annotated type (to find the specific spec interface, see the
-`org.instancio.generator.specs` package [Javadoc](https://javadoc.io/doc/org.instancio/instancio-core/latest/org/instancio/generator/specs/package-summary.html)
+`org.instancio.generator.specs` package [Javadoc]({{javadoc_base_core}}/generator/specs/package-summary.html)
 or the `org.instancio.generators.Generators` class).
 
 Once the above is in place, the following snippet:
@@ -5204,7 +5204,7 @@ that are only exposed through one of them.
 
 
 !!! tip
-    See the <a href="https://javadoc.io/doc/org.instancio/instancio-core/latest/org/instancio/generator/specs/package-summary.html" target="_blank">
+    See the <a href="{{javadoc_base_core}}/generator/specs/package-summary.html" target="_blank">
     `org.instancio.generator.specs` package Javadocs</a> for methods offered by the built-in generators below.
 
 <pre>

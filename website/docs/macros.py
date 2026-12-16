@@ -1,8 +1,9 @@
-javadoc_base_core = "https://javadoc.io/doc/org.instancio/instancio-core/latest/org.instancio.core/org/instancio"
-javadoc_base_junit = "https://javadoc.io/doc/org.instancio/instancio-junit/latest/org.instancio.junit/org/instancio/junit"
-
-
 def define_env(env):
+    extra = env.conf["extra"]
+    javadoc_base_core = f"{extra['javadoc_core']}/org.instancio.core/org/instancio"
+    javadoc_base_junit = f"{extra['javadoc_junit']}/org.instancio.junit/org/instancio/junit"
+    env.variables["javadoc_base_core"] = javadoc_base_core
+
     def create_link(url, label):
         return f'<a href="{url}" target="_blank">{label} &#8599;</a>'
 
