@@ -6,7 +6,7 @@
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=instancio_instancio&metric=coverage)](https://sonarcloud.io/summary/new_code?id=instancio_instancio)
 [![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-ea4aaa)](https://github.com/sponsors/instancio)
 
-[User Guide](https://www.instancio.org/user-guide) | [Javadocs](https://javadoc.io/doc/org.instancio/instancio-core/latest/) | [Quickstart project](https://github.com/instancio/instancio-quickstart)
+[User Guide](https://www.instancio.org/user-guide) | [Javadocs](https://www.javadocs.dev/org.instancio/instancio-core/latest) | [Quickstart project](https://github.com/instancio/instancio-quickstart)
 
 **Sponsored by** <a href="https://cybozu.co.jp/en/company/" target="_blank"><img src="https://www.instancio.org/assets/logo-cybozu.png" height="18" alt="Cybozu" align="absmiddle"/></a><br clear="left"/>
 
