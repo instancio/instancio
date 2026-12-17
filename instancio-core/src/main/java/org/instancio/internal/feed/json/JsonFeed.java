@@ -21,8 +21,19 @@ import org.instancio.internal.feed.InternalFeedContext;
 import org.instancio.internal.util.Verify;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.Collection;
+import java.util.Map;
+import java.util.function.Function;
 
 class JsonFeed extends AbstractFeed<JsonNode> {
+
+    // Lazy singleton, similar to JsonDataLoader: JSON feeds require Jackson,
+    // which is an optional dependency of instancio-core
+    private static final class Holder {
+        private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    }
 
     JsonFeed(
             final InternalFeedContext<?> feedContext,
@@ -40,6 +51,21 @@ class JsonFeed extends AbstractFeed<JsonNode> {
                 "currentEntry is null; propertyKey: %s", propertyKey);
 
         final JsonNode node = currentEntry.get(propertyKey);
-        return node == null ? null : node.asString();
+        if (node == null) {
+            return null;
+        }
+        // Keep arrays and objects as JSON so they can be converted
+        // to collection and map target types
+        return node.isValueNode() ? node.asString() : node.toString();
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    @Override
+    protected <T> Function<String, T> getConverter(final Class<T> targetType) {
+        if (Collection.class.isAssignableFrom(targetType)
+                || Map.class.isAssignableFrom(targetType)) {
+            return value -> (T) Holder.OBJECT_MAPPER.readValue(value, (Class) targetType);
+        }
+        return super.getConverter(targetType);
     }
 }

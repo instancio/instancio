@@ -32,6 +32,7 @@ import org.instancio.internal.util.ErrorMessageUtils;
 import org.instancio.internal.util.Fail;
 import org.instancio.internal.util.PropertyBitSet;
 import org.instancio.internal.util.ReflectionUtils;
+import org.instancio.internal.util.StringConverters;
 import org.instancio.internal.util.StringUtils;
 import org.instancio.settings.FeedDataAccess;
 import org.instancio.settings.FeedDataEndAction;
@@ -56,7 +57,6 @@ import static org.instancio.internal.util.ErrorMessageUtils.invalidFunctionSpecH
 import static org.instancio.internal.util.ReflectionUtils.getRequiredZeroArgMethod;
 import static org.instancio.internal.util.ReflectionUtils.getZeroArgMethod;
 import static org.instancio.internal.util.ReflectionUtils.setAccessible;
-import static org.instancio.internal.util.StringConverters.getConverter;
 
 @SuppressWarnings({"PMD.CouplingBetweenObjects", "PMD.ExcessiveImports", "PMD.GodClass"})
 public abstract class AbstractFeed<R> implements InternalFeed {
@@ -121,6 +121,16 @@ public abstract class AbstractFeed<R> implements InternalFeed {
         final Function<String, T> converter = getConverter(targetType);
         final Supplier<T> supplier = createSupplier(propertyName, converter, UPDATE_BITSET);
         return createSpecWithPostProcessors(supplier, Collections.emptyList(), false);
+    }
+
+    /**
+     * Returns a function for converting a string property value to the given target type.
+     * <p>
+     * Subclasses may override this method to support additional target types,
+     * e.g. JSON feeds support collection and map types.
+     */
+    protected <T> Function<String, T> getConverter(final Class<T> targetType) {
+        return StringConverters.getConverter(targetType);
     }
 
     @Nullable
