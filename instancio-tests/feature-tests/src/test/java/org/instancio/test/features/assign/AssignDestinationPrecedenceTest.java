@@ -194,4 +194,16 @@ class AssignDestinationPrecedenceTest {
 
         assertThat(result.getB()).isEqualTo("assign");
     }
+
+    @Test
+    void falseConditionFallsBackInReverseDeclarationOrderAcrossEqualPrioritySelectors() {
+        final StringsAbc result = Instancio.of(StringsAbc.class)
+                .set(field(StringsAbc::getA), "x")
+                .assign(Assign.valueOf(fields().named("b")).set("first"))
+                .assign(Assign.valueOf(fields().named("b").declaredIn(StringsAbc.class)).set("second"))
+                .assign(given(StringsAbc::getA).is("y").set(fields().named("b"), "third"))
+                .create();
+
+        assertThat(result.getB()).isEqualTo("second");
+    }
 }

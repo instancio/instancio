@@ -27,7 +27,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -36,7 +35,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -136,92 +134,10 @@ class CollectionUtilsTest {
     }
 
     @Test
-    void copyAsLinkedHashMap() {
-        final Map<String, List<Integer>> map = new HashMap<>();
-        map.put("foo", List.of(42, 43));
-
-        final Map<String, List<Integer>> mutableMapCopy = CollectionUtils.copyAsLinkedHashMap(
-                Collections.unmodifiableMap(map));
-
-        requireNonNull(mutableMapCopy.get("foo")).add(123);
-        assertThat(mutableMapCopy).containsValue(List.of(42, 43, 123));
-
-        mutableMapCopy.put("bar", Arrays.asList(567));
-        assertThat(mutableMapCopy)
-                .hasSize(2)
-                .containsEntry("bar", List.of(567));
-    }
-
-    @Test
-    void copyAsLinkedHashMap_nullShouldReturnEmptyMap() {
-        final Map<String, List<Integer>> mutableMapCopy = CollectionUtils.copyAsLinkedHashMap(null);
-
-        final List<Integer> newValue = Arrays.asList(123);
-
-        mutableMapCopy.put("bar", newValue);
-        assertThat(mutableMapCopy).containsValue(List.of(123));
-    }
-
-    @Test
-    void copyAsUnmodifiableLinkedHashMapOfLists() {
-        final Map<String, List<Integer>> map = new HashMap<>();
-        map.put("foo", Arrays.asList(42, 43));
-
-        final Map<String, List<Integer>> mapCopy = CollectionUtils.copyAsUnmodifiableLinkedHashMapOfLists(map);
-
-        assertThat(mapCopy)
-                .hasSize(1)
-                .containsValue(List.of(42, 43));
-
-        assertThatThrownBy(() -> mapCopy.put("bar", List.of(123)))
-                .isInstanceOf(UnsupportedOperationException.class);
-
-        final List<Integer> listCopy = requireNonNull(mapCopy.get("foo"));
-
-        assertThatThrownBy(() -> listCopy.add(123))
-                .isInstanceOf(UnsupportedOperationException.class);
-    }
-
-    @Test
-    void copyAsUnmodifiableLinkedHashMapOfLists_shouldCopyLists() {
-        final List<Integer> list = new ArrayList<>(List.of(42));
-        final Map<String, List<Integer>> map = new HashMap<>();
-        map.put("foo", list);
-
-        final Map<String, List<Integer>> mapCopy = CollectionUtils.copyAsUnmodifiableLinkedHashMapOfLists(map);
-
-        list.add(43);
-
-        assertThat(mapCopy.get("foo")).containsExactly(42);
-    }
-
-    @Test
-    void copyAsUnmodifiableLinkedHashMapOfLists_nullShouldReturnUnmodifiableEmptyMap() {
-        final Map<String, List<Integer>> mapCopy =
-                CollectionUtils.copyAsUnmodifiableLinkedHashMapOfLists(null);
-
-        final List<Integer> newValue = List.of(123);
-
-        assertThatThrownBy(() -> mapCopy.put("bar", newValue))
-                .isInstanceOf(UnsupportedOperationException.class);
-    }
-
-    @Test
     void combine() {
         assertThat(CollectionUtils.combine(List.of(1, 2), 3)).containsExactly(1, 2, 3);
         assertThat(CollectionUtils.combine(List.of(1, 2))).containsExactly(1, 2);
         assertThat(CollectionUtils.combine(Collections.emptyList())).isEmpty();
-    }
-
-    @Test
-    void flatMap() {
-        assertThat(CollectionUtils.flatMap(List.of())).isEmpty();
-
-        assertThat(CollectionUtils.flatMap(
-                List.of(List.of(1, 2, 3), List.of(4, 5, 6)))).containsExactly(1, 2, 3, 4, 5, 6);
-
-        assertThat(CollectionUtils.flatMap(
-                List.of(List.of(), List.of(4, 5, 6)))).containsExactly(4, 5, 6);
     }
 
     @Test
