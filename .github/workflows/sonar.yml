@@ -8,6 +8,8 @@ jobs:
   analyze-fork-pull-request:
     name: 'Analyze fork pull request'
     runs-on: ubuntu-latest
+    # This job holds the Sonar token, and a tampered cache could plant files in it.
+    cache-mode: none
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
     permissions:
       actions: read
