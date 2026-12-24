@@ -17,6 +17,7 @@ package org.instancio.internal.generation;
 
 import org.instancio.TargetSelector;
 import org.instancio.documentation.VisibleForTesting;
+import org.instancio.internal.assignment.InternalAssignment;
 import org.instancio.internal.context.ModelContext;
 import org.instancio.internal.generator.GeneratorResult;
 import org.instancio.internal.nodes.InternalNode;
@@ -107,7 +108,8 @@ public class AssignmentObjectStore implements GenerationListener {
 
     @Override
     public void objectCreated(final InternalNode node, final GeneratorResult result) {
-        for (TargetSelector destination : context.getAssignmentDestinationSelectors(node)) {
+        for (InternalAssignment assignment : context.getAssignmentsFrom(node)) {
+            final TargetSelector destination = assignment.getDestination();
             if (destination instanceof PredicateSelectorImpl ps && ps.isElementOfPriority()) {
                 crossElementStore.put(destination, result);
                 hasNewValues = true;

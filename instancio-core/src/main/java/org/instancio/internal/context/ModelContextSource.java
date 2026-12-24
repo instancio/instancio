@@ -15,7 +15,6 @@
  */
 package org.instancio.internal.context;
 
-import org.instancio.Assignment;
 import org.instancio.GeneratorSpecProvider;
 import org.instancio.OnCompleteCallback;
 import org.instancio.TargetSelector;
@@ -23,6 +22,7 @@ import org.instancio.feed.Feed;
 import org.instancio.generator.Generator;
 import org.instancio.generator.GeneratorContext;
 import org.instancio.internal.InternalSize;
+import org.instancio.internal.assignment.InternalAssignment;
 import org.instancio.internal.util.Sonar;
 import org.jspecify.annotations.Nullable;
 
@@ -34,7 +34,6 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 import static org.instancio.internal.util.CollectionUtils.asUnmodifiableList;
-import static org.instancio.internal.util.CollectionUtils.copyAsUnmodifiableLinkedHashMapOfLists;
 import static org.instancio.internal.util.CollectionUtils.copyAsUnmodifiableMap;
 import static org.instancio.internal.util.CollectionUtils.copyAsUnmodifiableSet;
 
@@ -47,7 +46,7 @@ final class ModelContextSource {
     private final Map<TargetSelector, Generator<?>> generatorMap;
     private final Map<TargetSelector, OnCompleteCallback<?>> onCompleteMap;
     private final Map<TargetSelector, Predicate<?>> filterMap;
-    private final Map<TargetSelector, List<Assignment>> assignmentMap;
+    private final List<InternalAssignment> assignments;
     private final Map<TargetSelector, ModelContext> setModelMap;
     private final Map<TargetSelector, Function<GeneratorContext, Feed>> feedMap;
     private final Map<TargetSelector, InternalSize> containerSizeMap;
@@ -62,7 +61,7 @@ final class ModelContextSource {
             @Nullable final Map<TargetSelector, Generator<?>> generatorMap,
             @Nullable final Map<TargetSelector, OnCompleteCallback<?>> onCompleteMap,
             @Nullable final Map<TargetSelector, Predicate<?>> filterMap,
-            @Nullable final Map<TargetSelector, List<Assignment>> assignmentMap,
+            @Nullable final List<InternalAssignment> assignments,
             @Nullable final Map<TargetSelector, ModelContext> setModelMap,
             @Nullable final Map<TargetSelector, Function<GeneratorContext, Feed>> feedMap,
             @Nullable final Map<TargetSelector, InternalSize> containerSizeMap,
@@ -78,7 +77,7 @@ final class ModelContextSource {
         this.generatorMap = copyAsUnmodifiableMap(generatorMap);
         this.onCompleteMap = copyAsUnmodifiableMap(onCompleteMap);
         this.filterMap = copyAsUnmodifiableMap(filterMap);
-        this.assignmentMap = copyAsUnmodifiableLinkedHashMapOfLists(assignmentMap);
+        this.assignments = assignments == null ? List.of() : List.copyOf(assignments);
         this.setModelMap = copyAsUnmodifiableMap(setModelMap);
         this.feedMap = copyAsUnmodifiableMap(feedMap);
         this.containerSizeMap = copyAsUnmodifiableMap(containerSizeMap);
@@ -110,8 +109,8 @@ final class ModelContextSource {
         return filterMap;
     }
 
-    Map<TargetSelector, List<Assignment>> getAssignmentMap() {
-        return assignmentMap;
+    List<InternalAssignment> getAssignments() {
+        return assignments;
     }
 
     Map<TargetSelector, ModelContext> getSetModelMap() {

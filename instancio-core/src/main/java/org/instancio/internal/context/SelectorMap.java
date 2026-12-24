@@ -41,12 +41,24 @@ public interface SelectorMap<V> extends Iterable<SelectorMap.SelectorEntry<V>> {
     record SelectorEntry<V>(InternalSelector selector, V value) {}
 
     /**
-     * Returns all selectors that match given {@code node}.
+     * Returns all selectors that match given {@code node},
+     * marking matching selectors as used.
      *
      * @param node to match selectors against
      * @return selectors matching the node
      */
-    Set<TargetSelector> getSelectors(InternalNode node);
+    default Set<TargetSelector> getSelectors(InternalNode node) {
+        return getSelectors(node, true);
+    }
+
+    /**
+     * Returns all selectors that match given {@code node}.
+     *
+     * @param node     to match selectors against
+     * @param markUsed whether to mark matching selectors as used
+     * @return selectors matching the node
+     */
+    Set<TargetSelector> getSelectors(InternalNode node, boolean markUsed);
 
     void forEach(BiConsumer<TargetSelector, ? super V> action);
 
@@ -84,8 +96,6 @@ public interface SelectorMap<V> extends Iterable<SelectorMap.SelectorEntry<V>> {
      * @return all values for given node, or an empty list if none found
      */
     List<V> getValues(InternalNode node);
-
-    List<V> getValues(TargetSelector selector);
 
     Optional<V> getActiveElementOfValue(InternalNode node);
 

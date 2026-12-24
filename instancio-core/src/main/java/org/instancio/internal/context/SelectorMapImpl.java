@@ -187,29 +187,14 @@ final class SelectorMapImpl<V> implements SelectorMap<V> {
     }
 
     @Override
-    public List<V> getValues(final TargetSelector selector) {
-        if (isEmpty) {
-            return List.of();
-        }
-        final List<V> results = new ArrayList<>();
-
-        for (SelectorEntry<V> entry : selectorEntries) {
-            if (entry.selector().equals(selector)) {
-                results.add(entry.value());
-            }
-        }
-        return results;
-    }
-
-    @Override
-    public Set<TargetSelector> getSelectors(final InternalNode node) {
+    public Set<TargetSelector> getSelectors(final InternalNode node, final boolean markUsed) {
         if (isEmpty) {
             return Set.of();
         }
 
         final Set<TargetSelector> results = new HashSet<>();
         for (SelectorEntry<V> entry : selectorEntries) {
-            if (isPredicateMatch(node, entry.selector())) {
+            if (isPredicateMatch(node, entry.selector(), markUsed)) {
                 results.add(entry.selector());
             }
         }
@@ -232,6 +217,14 @@ final class SelectorMapImpl<V> implements SelectorMap<V> {
     }
 
     private boolean isPredicateMatch(final InternalNode targetNode, final InternalSelector selector) {
+        return isPredicateMatch(targetNode, selector, true);
+    }
+
+    private boolean isPredicateMatch(
+            final InternalNode targetNode,
+            final InternalSelector selector,
+            final boolean markUsed) {
+
         final PredicateSelectorImpl predicateSelector = (PredicateSelectorImpl) selector;
         final ElementOfDescriptor elementOfDescriptor = predicateSelector.getElementOfDescriptor();
 
@@ -251,7 +244,7 @@ final class SelectorMapImpl<V> implements SelectorMap<V> {
                     && SelectorScopeMatcher.matches(predicateSelector.getScopes(), targetNode, frame);
         }
 
-        if (isMatch) {
+        if (isMatch && markUsed) {
             unusedSelectors.remove(predicateSelector);
         }
 
