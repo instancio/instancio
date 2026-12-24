@@ -15,7 +15,6 @@
  */
 package org.instancio.internal.context;
 
-import org.instancio.Assignment;
 import org.instancio.TargetSelector;
 import org.instancio.generator.Generator;
 import org.instancio.generator.GeneratorContext;
@@ -26,175 +25,54 @@ import org.instancio.internal.generators.BuiltInGenerators;
 import org.instancio.internal.nodes.InternalNode;
 import org.instancio.internal.selectors.ElementOfDescriptor;
 import org.instancio.internal.selectors.PredicateSelectorImpl;
-import org.instancio.internal.util.CollectionUtils;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 final class AssignmentSelectorMap {
 
-    private final GeneratorContext generatorContext;
+    private final Generators generators;
     private final GeneratorInitialiser generatorInitialiser;
-    private final SelectorMap<List<InternalAssignment>> destinationToAssignmentsMap;
-    private final SelectorMap<List<TargetSelector>> originToDestinationSelectorsMap;
-    private final BooleanSelectorMap originSelectors;
+    private final SelectorMap<InternalAssignment> byDestination;
+    private final SelectorMap<InternalAssignment> byOrigin;
 
     AssignmentSelectorMap(final GeneratorContext generatorContext, final ElementOfState elementOfState) {
-        this.generatorContext = generatorContext;
-        this.generatorInitialiser = new GeneratorInitialiser(generatorContext);
-        this.destinationToAssignmentsMap = SelectorMapImpl.create(elementOfState);
-        this.originToDestinationSelectorsMap = SelectorMapImpl.create(elementOfState);
-        this.originSelectors = new BooleanSelectorMap(elementOfState, ElementOfState.SelectorMapRole.STANDARD);
+        generators = new BuiltInGenerators(generatorContext);
+        generatorInitialiser = new GeneratorInitialiser(generatorContext);
+        byDestination = SelectorMapImpl.create(elementOfState);
+        byOrigin = SelectorMapImpl.create(elementOfState);
     }
 
-    void putAll(final Map<TargetSelector, List<Assignment>> targetSelectors) {
-        for (Map.Entry<TargetSelector, List<Assignment>> entry : targetSelectors.entrySet()) {
-            put(entry.getKey(), entry.getValue());
-        }
+    void put(final InternalAssignment assignment) {
+        final InternalAssignment resolved = initialiseGenerator(assignment);
+        // Preserve declaration order across overlapping selectors. SelectorMap
+        // handles both priority and reverse insertion order for equal priorities.
+        byDestination.put(resolved.getDestination(), resolved);
+        byOrigin.put(resolved.getOrigin(), resolved);
     }
 
-    void put(final TargetSelector targetSelector, final List<Assignment> assignments) {
-        // Maps an origin selector to a list of destination selectors.
-        // When specifying an assignment, the destination selector may be a group
-        // e.g. assign(given(origin).is("foo").set(Select.all(field("f1"), field("f2")))
-        final Map<TargetSelector, List<TargetSelector>> originDestinationsMap = new HashMap<>();
-
-        final List<InternalAssignment> processedAssignments = processAssignments(assignments);
-
-        for (InternalAssignment a : processedAssignments) {
-            final List<TargetSelector> destinations = originDestinationsMap.computeIfAbsent(
-                    a.getOrigin(), k -> new ArrayList<>());
-
-            destinations.add(a.getDestination());
+    private InternalAssignment initialiseGenerator(final InternalAssignment assignment) {
+        final GeneratorHolder holder = assignment.getGeneratorHolder();
+        if (holder == null) {
+            return assignment;
         }
+        final Generator<?> generator = generatorInitialiser.initGenerator(
+                assignment.getDestination(), holder.getGenerator(generators));
 
-        destinationToAssignmentsMap.put(targetSelector, processedAssignments);
-        originSelectors.putAll(originDestinationsMap.keySet());
-
-        for (Map.Entry<TargetSelector, List<TargetSelector>> entry : originDestinationsMap.entrySet()) {
-            final TargetSelector selector = entry.getKey();
-            final List<TargetSelector> destinations = entry.getValue();
-
-            List<List<TargetSelector>> currentDestinations = originToDestinationSelectorsMap.getValues(selector);
-
-            if (currentDestinations.isEmpty()) {
-                originToDestinationSelectorsMap.put(selector, destinations);
-            } else {
-                currentDestinations.forEach(currentList -> currentList.addAll(destinations));
-            }
-        }
-    }
-
-    private List<InternalAssignment> processAssignments(final List<Assignment> assignments) {
-        final List<InternalAssignment> processed = new ArrayList<>(assignments.size());
-        final Generators generators = new BuiltInGenerators(generatorContext);
-
-        for (Assignment c : assignments) {
-            final InternalAssignment assignment = (InternalAssignment) c;
-
-            if (assignment.getGeneratorHolder() != null) {
-                final GeneratorHolder holder = assignment.getGeneratorHolder();
-                final Generator<?> generator = holder.getGenerator(generators);
-
-                final Generator<?> updatedGenerator = generatorInitialiser.initGenerator(assignment.getDestination(), generator);
-
-                final InternalAssignment updatedAssignment = assignment.toBuilder()
-                        .generatorHolder(GeneratorHolder.of(updatedGenerator))
-                        .build();
-
-                processed.add(updatedAssignment);
-            } else {
-                processed.add(assignment);
-            }
-        }
-
-        return processed;
+        return assignment.toBuilder().generatorHolder(GeneratorHolder.of(generator)).build();
     }
 
     Map<TargetSelector, Class<?>> getSubtypeMap() {
         return Collections.unmodifiableMap(generatorInitialiser.getSubtypeMap());
     }
 
-    /**
-     * Returns assignments for the given node, ordered in the order they should be
-     * evaluated: from the highest destination selector precedence to the lowest,
-     * and within the same precedence, from the most to the least recently added.
-     * The first matching assignment therefore takes precedence.
-     */
-    List<InternalAssignment> getAssignments(final InternalNode node) {
-        final List<InternalAssignment> result = new ArrayList<>();
-
-        // getValues() returns entries ordered by the highest precedence, then the
-        // most recently added. Each value is a list of assignments sharing the same
-        // destination selector, ordered from the least to the most recently added,
-        // so it is added in reverse.
-        for (List<InternalAssignment> assignments : destinationToAssignmentsMap.getValues(node)) {
-            for (int i = assignments.size() - 1; i >= 0; i--) {
-                result.add(assignments.get(i));
-            }
-        }
-
-        return result;
+    SelectorMap<InternalAssignment> byDestination() {
+        return byDestination;
     }
 
-    /**
-     * Contains origin selectors.
-     *
-     * <pre>{@code
-     * // Given these assignments
-     * .assign(given(Origin::foo).satisfies(predicateA).set(field(Destination::bar), "val1"))
-     * .assign(given(Origin::foo).satisfies(predicateB).set(field(Destination::bar), "val2"))
-     *
-     * // This map will contain
-     * { key=field(Origin::foo) -> value=true }
-     * }</pre>
-     */
-    BooleanSelectorMap getOriginSelectors() {
-        return originSelectors;
-    }
-
-    /**
-     * Maps a destination selector to a list of assignments with this destination.
-     *
-     * <pre>{@code
-     * // Given these assignments
-     * .assign(given(Origin::foo).satisfies(predicateA).set(field(Destination::bar), "val1"))
-     * .assign(given(Origin::foo).satisfies(predicateB).set(field(Destination::bar), "val2"))
-     *
-     * // This map will contain
-     * { key=field(Destination::bar) -> value=[
-     *     Assignment[origin=field(Origin::foo), destination=field(Destination::bar), predicate=predicateA, "val1"],
-     *     Assignment[origin=field(Origin::foo), destination=field(Destination::bar), predicate=predicateB, "val2"]]
-     * }
-     * }</pre>
-     */
-    SelectorMap<List<InternalAssignment>> getDestinationToAssignmentsMap() {
-        return destinationToAssignmentsMap;
-    }
-
-    /**
-     * Maps an origin selector to a list of destination selectors.
-     *
-     * <pre>{@code
-     * // Given these assignments
-     * .assign(given(Origin::foo).satisfies(predicateA).set(field(Destination::bar), "val1"))
-     * .assign(given(Origin::foo).satisfies(predicateB).set(field(Destination::bar), "val2"))
-     *
-     * // This map will contain
-     * { key=field(Destination::bar) -> value=[field(Destination::bar), field(Destination::bar)] }
-     * }</pre>
-     */
-    SelectorMap<List<TargetSelector>> getOriginToDestinationSelectorsMap() {
-        return originToDestinationSelectorsMap;
-    }
-
-    List<TargetSelector> getDestinationSelectors(final InternalNode node) {
-        List<List<TargetSelector>> values = originToDestinationSelectorsMap.getValues(node);
-        return CollectionUtils.flatMap(values);
+    SelectorMap<InternalAssignment> byOrigin() {
+        return byOrigin;
     }
 
     /**
@@ -203,8 +81,8 @@ final class AssignmentSelectorMap {
      * elements doesn't cause its selectors to be reported as unused.
      */
     void markSelectorsUsedForContainer(final InternalNode containerNode) {
-        markMatchingSelectorsUsed(destinationToAssignmentsMap, containerNode);
-        markMatchingSelectorsUsed(originToDestinationSelectorsMap, containerNode);
+        markMatchingSelectorsUsed(byDestination, containerNode);
+        markMatchingSelectorsUsed(byOrigin, containerNode);
     }
 
     private static <V> void markMatchingSelectorsUsed(
@@ -228,11 +106,11 @@ final class AssignmentSelectorMap {
     @Nullable
     TargetSelector findElementOfSelectorForContainer(final InternalNode containerNode) {
         final TargetSelector fromDestination =
-                findMatchingElementOfSelector(destinationToAssignmentsMap, containerNode);
+                findMatchingElementOfSelector(byDestination, containerNode);
 
         return fromDestination != null
                 ? fromDestination
-                : findMatchingElementOfSelector(originToDestinationSelectorsMap, containerNode);
+                : findMatchingElementOfSelector(byOrigin, containerNode);
     }
 
     @Nullable

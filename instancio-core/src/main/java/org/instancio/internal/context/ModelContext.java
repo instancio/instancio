@@ -85,7 +85,6 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
-import static org.instancio.internal.util.CollectionUtils.copyAsLinkedHashMap;
 import static org.instancio.internal.util.ObjectUtils.defaultIfNull;
 
 @SuppressWarnings({"PMD.CouplingBetweenObjects", "PMD.ExcessiveImports"})
@@ -272,7 +271,7 @@ public final class ModelContext {
     }
 
     public Set<TargetSelector> getAssignmentOriginSelectors(final InternalNode node) {
-        return getAssignmentOriginSelectorMap().getSelectorMap().getSelectors(node);
+        return selectorMaps.getAssignmentSelectorMap().byOrigin().getSelectors(node, false);
     }
 
     @SuppressWarnings(Sonar.GENERIC_WILDCARD_IN_RETURN)
@@ -293,7 +292,7 @@ public final class ModelContext {
     }
 
     public List<InternalAssignment> getAssignments(final InternalNode node) {
-        return selectorMaps.getAssignmentSelectorMap().getAssignments(node);
+        return selectorMaps.getAssignmentSelectorMap().byDestination().getValues(node);
     }
 
     public void markElementOfAssignmentSelectorsUsedForContainer(final InternalNode containerNode) {
@@ -312,12 +311,8 @@ public final class ModelContext {
         return selectorMaps.getAssignmentSelectorMap().findElementOfSelectorForContainer(containerNode);
     }
 
-    public BooleanSelectorMap getAssignmentOriginSelectorMap() {
-        return selectorMaps.getAssignmentSelectorMap().getOriginSelectors();
-    }
-
-    public List<TargetSelector> getAssignmentDestinationSelectors(final InternalNode node) {
-        return selectorMaps.getAssignmentSelectorMap().getDestinationSelectors(node);
+    public List<InternalAssignment> getAssignmentsFrom(final InternalNode node) {
+        return selectorMaps.getAssignmentSelectorMap().byOrigin().getValues(node);
     }
 
     ModelContextSource getContextSource() {
@@ -339,7 +334,7 @@ public final class ModelContext {
         builder.subtypeMap = new LinkedHashMap<>(this.contextSource.getSubtypeMap());
         builder.onCompleteMap = new LinkedHashMap<>(this.contextSource.getOnCompleteMap());
         builder.filterMap = new LinkedHashMap<>(this.contextSource.getFilterMap());
-        builder.assignmentMap = new LinkedHashMap<>(copyAsLinkedHashMap(this.contextSource.getAssignmentMap()));
+        builder.assignments = new ArrayList<>(contextSource.getAssignments());
         builder.setModelMap = new LinkedHashMap<>(this.contextSource.getSetModelMap());
         builder.feedMap = new LinkedHashMap<>(this.contextSource.getFeedMap());
         builder.containerSizeMap = new LinkedHashMap<>(this.contextSource.getContainerSizeMap());
@@ -361,7 +356,7 @@ public final class ModelContext {
         private @Nullable Map<TargetSelector, Generator<?>> generatorMap;
         private @Nullable Map<TargetSelector, OnCompleteCallback<?>> onCompleteMap;
         private @Nullable Map<TargetSelector, Predicate<?>> filterMap;
-        private @Nullable Map<TargetSelector, List<Assignment>> assignmentMap;
+        private @Nullable List<InternalAssignment> assignments;
         private @Nullable Map<TargetSelector, ModelContext> setModelMap;
         private @Nullable Map<TargetSelector, Function<GeneratorContext, Feed>> feedMap;
         private @Nullable Map<TargetSelector, InternalSize> containerSizeMap;
@@ -522,28 +517,20 @@ public final class ModelContext {
 
         public Builder withAssignments(final Assignment... assignments) {
             ApiValidator.notNull(assignments, "assignments array must not be null");
-            assignmentMap = CollectionUtils.newLinkedHashMapIfNull(assignmentMap);
+            if (this.assignments == null) {
+                this.assignments = new ArrayList<>();
+            }
 
             for (Assignment assignment : assignments) {
                 ApiValidator.notNull(assignment, "assignments array must not contain null");
-                processAssignment(assignment);
+                for (InternalAssignment a : ((Flattener<InternalAssignment>) assignment).flatten()) {
+                    processSingleAssignment(a, this.assignments);
+                }
             }
             return this;
         }
 
-        private void processAssignment(final Assignment assignment) {
-            Verify.notNull(assignmentMap, "assignmentMap not initialised");
-
-            final List<InternalAssignment> assignments = ((Flattener<InternalAssignment>) assignment).flatten();
-
-            for (InternalAssignment a : assignments) {
-                processSingleAssignment(a);
-            }
-        }
-
-        private void processSingleAssignment(final InternalAssignment a) {
-            Verify.notNull(assignmentMap, "assignmentMap not initialised");
-
+        private void processSingleAssignment(final InternalAssignment a, final List<InternalAssignment> result) {
             validateElementOfAssignment(a);
 
             final List<PredicateSelectorImpl> origins = selectorProcessor.process(
@@ -566,16 +553,7 @@ public final class ModelContext {
                     a.getDestination(), ApiMethod.ASSIGN_DESTINATION);
 
             for (TargetSelector destination : destinations) {
-                final Assignment processedAssignment = a.toBuilder()
-                        .origin(origin)
-                        .destination(destination)
-                        .build();
-
-                // remove first so that a re-added destination moves to the end and takes precedence
-                final List<Assignment> existing = this.assignmentMap.remove(destination);
-                final List<Assignment> assignments = existing == null ? new ArrayList<>() : existing;
-                assignments.add(processedAssignment);
-                this.assignmentMap.put(destination, assignments);
+                result.add(a.toBuilder().origin(origin).destination(destination).build());
             }
         }
 
@@ -675,8 +653,7 @@ public final class ModelContext {
             subtypeMap = new LinkedHashMap<>(src.getSubtypeMap());
             onCompleteMap = new LinkedHashMap<>(src.getOnCompleteMap());
             filterMap = new LinkedHashMap<>(src.getFilterMap());
-            // copy the lists as well, since they are modified when assignments are added
-            assignmentMap = copyAsLinkedHashMap(src.getAssignmentMap());
+            assignments = new ArrayList<>(src.getAssignments());
             setModelMap = new LinkedHashMap<>(src.getSetModelMap());
             feedMap = new LinkedHashMap<>(src.getFeedMap());
             containerSizeMap = new LinkedHashMap<>(src.getContainerSizeMap());
@@ -716,7 +693,7 @@ public final class ModelContext {
                     generatorMap,
                     onCompleteMap,
                     filterMap,
-                    assignmentMap,
+                    assignments,
                     setModelMap,
                     feedMap,
                     containerSizeMap,

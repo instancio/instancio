@@ -32,8 +32,8 @@ import java.util.Set;
 
 final class SelectorNodeMatchesCollector {
 
-    private final SelectorMap<?> assignDestinationToAssignmentsMap;
-    private final SelectorMap<?> assignOriginToDestinationSelectorsMap;
+    private final SelectorMap<?> assignmentDestinations;
+    private final SelectorMap<?> assignmentOrigins;
     private final SelectorMap<?> containerSizeSelectorMap;
     private final SelectorMap<?> feedSelectorMap;
     private final SelectorMap<?> filterSelectorMap;
@@ -45,8 +45,8 @@ final class SelectorNodeMatchesCollector {
     private final SelectorMap<?> subtypeSelectorMap;
 
     SelectorNodeMatchesCollector(final SelectorMaps selectorMaps) {
-        this.assignDestinationToAssignmentsMap = selectorMaps.getAssignmentSelectorMap().getDestinationToAssignmentsMap();
-        this.assignOriginToDestinationSelectorsMap = selectorMaps.getAssignmentSelectorMap().getOriginToDestinationSelectorsMap();
+        this.assignmentDestinations = selectorMaps.getAssignmentSelectorMap().byDestination();
+        this.assignmentOrigins = selectorMaps.getAssignmentSelectorMap().byOrigin();
         this.containerSizeSelectorMap = selectorMaps.getContainerSizeSelectorMap().getSelectorMap();
         this.feedSelectorMap = selectorMaps.getFeedSelectorMap().getSelectorMap();
         this.filterSelectorMap = selectorMaps.getFilterSelectorMap().getSelectorMap();
@@ -66,8 +66,8 @@ final class SelectorNodeMatchesCollector {
         while (!queue.isEmpty()) {
             final InternalNode node = queue.poll();
             collectNodes(map, ApiMethod.APPLY_FEED, node, feedSelectorMap);
-            collectNodes(map, ApiMethod.ASSIGN_DESTINATION, node, assignDestinationToAssignmentsMap);
-            collectNodes(map, ApiMethod.ASSIGN_ORIGIN, node, assignOriginToDestinationSelectorsMap);
+            collectNodes(map, ApiMethod.ASSIGN_DESTINATION, node, assignmentDestinations);
+            collectNodes(map, ApiMethod.ASSIGN_ORIGIN, node, assignmentOrigins);
             collectNodes(map, ApiMethod.FILTER, node, filterSelectorMap);
             collectNodes(map, ApiMethod.GENERATE, node, generatorSelectorMap);
             collectNodes(map, ApiMethod.IGNORE, node, ignoredSelectorMap);
@@ -134,8 +134,8 @@ final class SelectorNodeMatchesCollector {
      */
     List<TargetSelector> getUnusedSelectors() {
         List<TargetSelector> results = new ArrayList<>();
-        results.addAll(assignDestinationToAssignmentsMap.getUnusedKeys());
-        results.addAll(assignOriginToDestinationSelectorsMap.getUnusedKeys());
+        results.addAll(assignmentDestinations.getUnusedKeys());
+        results.addAll(assignmentOrigins.getUnusedKeys());
         results.addAll(containerSizeSelectorMap.getUnusedKeys());
         results.addAll(feedSelectorMap.getUnusedKeys());
         results.addAll(filterSelectorMap.getUnusedKeys());

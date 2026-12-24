@@ -76,8 +76,7 @@ final class GeneratedNullValueListener implements GenerationListener {
                 context.getSubtypeSelectorMap().getSubtype(current);
                 // mark destination selectors as used
                 context.getAssignments(current);
-                // confusing method naming: this is marking _origin_ selectors as used
-                context.getAssignmentDestinationSelectors(current);
+                context.getAssignmentsFrom(current);
 
                 queue.addAll(current.getChildren());
             }
