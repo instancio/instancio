@@ -31,7 +31,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
-@SuppressWarnings("PMD.AvoidDuplicateLiterals")
 public final class CollectionUtils {
 
     private static final int DEFAULT_INITIAL_CAPACITY = 4;
@@ -75,34 +74,6 @@ public final class CollectionUtils {
     @Contract("null -> !null")
     public static <K, V> Map<K, V> copyAsUnmodifiableMap(@Nullable final Map<K, V> map) {
         return map == null ? Collections.emptyMap() : Collections.unmodifiableMap(new LinkedHashMap<>(map));
-    }
-
-    /**
-     * Returns an unmodifiable copy of the given map that preserves its iteration order,
-     * with each value replaced by an unmodifiable copy of the list.
-     */
-    @Contract("null -> !null")
-    public static <K, E> Map<K, List<E>> copyAsUnmodifiableLinkedHashMapOfLists(@Nullable final Map<K, List<E>> map) {
-        if (map == null) {
-            return Collections.emptyMap();
-        }
-        final Map<K, List<E>> copy = new LinkedHashMap<>(map.size());
-        for (Map.Entry<K, List<E>> entry : map.entrySet()) {
-            copy.put(entry.getKey(), Collections.unmodifiableList(new ArrayList<>(entry.getValue())));
-        }
-        return Collections.unmodifiableMap(copy);
-    }
-
-    @Contract("null -> !null")
-    public static <K, E> Map<K, List<E>> copyAsLinkedHashMap(@Nullable final Map<K, List<E>> map) {
-        if (map == null) {
-            return new LinkedHashMap<>(0);
-        }
-        final Map<K, List<E>> copy = new LinkedHashMap<>(map.size());
-        for (Map.Entry<K, List<E>> entry : map.entrySet()) {
-            copy.put(entry.getKey(), new ArrayList<>(entry.getValue()));
-        }
-        return copy;
     }
 
     @Contract("!null -> param1; null -> !null")
@@ -155,18 +126,6 @@ public final class CollectionUtils {
         final List<T> result = new ArrayList<>(list);
         Collections.addAll(result, values);
         return Collections.unmodifiableList(result);
-    }
-
-    @Contract("_ -> !null")
-    public static <T> List<T> flatMap(List<List<T>> lists) {
-        if (lists.isEmpty()) {
-            return Collections.emptyList();
-        }
-        List<T> results = new ArrayList<>();
-        for (List<T> list : lists) {
-            results.addAll(list);
-        }
-        return results;
     }
 
     // same as List.indexOf() but using '==' instead of equals()

@@ -15,7 +15,6 @@
  */
 package org.instancio.internal.context;
 
-import org.instancio.Assignment;
 import org.instancio.GeneratorSpecProvider;
 import org.instancio.OnCompleteCallback;
 import org.instancio.TargetSelector;
@@ -28,7 +27,6 @@ import org.instancio.internal.selectors.ElementFrameStack;
 import org.instancio.internal.selectors.ElementOfDescriptor;
 import org.instancio.internal.util.TypeUtils;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -91,7 +89,7 @@ public final class SelectorMaps {
         generatorSelectorMap.putAllGeneratorSpecs(contextSource.getGeneratorSpecMap());
         generatorSelectorMap.putAllGenerators(contextSource.getGeneratorMap());
         containerSizeSelectorMap.putAll(contextSource.getContainerSizeMap());
-        assignmentSelectorMap.putAll(contextSource.getAssignmentMap());
+        contextSource.getAssignments().forEach(assignmentSelectorMap::put);
 
         // subtype map must be last as it needs subtypes from assignment/generator spec subtypes
         subtypeSelectorMap.putAll(contextSource.getSubtypeMap());
@@ -141,30 +139,11 @@ public final class SelectorMaps {
             filterSelectorMap.put(resolvedSelector, entry.getValue());
         }
 
-        for (Map.Entry<TargetSelector, List<Assignment>> entry : src.getAssignmentMap().entrySet()) {
-            final TargetSelector selector = entry.getKey();
-            final List<Assignment> assignments = entry.getValue();
-            final List<Assignment> updatedAssignments = new ArrayList<>(assignments.size());
-
-            for (Assignment assignment : assignments) {
-                final InternalAssignment a = (InternalAssignment) assignment;
-
-                final TargetSelector updatedOrigin = setModelSelectorHelper
-                        .applyModelSelectorScopes(modelTarget, a.getOrigin(), true);
-
-                final TargetSelector updatedDestination = setModelSelectorHelper
-                        .applyModelSelectorScopes(modelTarget, a.getDestination());
-
-                final InternalAssignment updatedAssignment = a.toBuilder()
-                        .origin(updatedOrigin)
-                        .destination(updatedDestination)
-                        .build();
-
-                updatedAssignments.add(updatedAssignment);
-            }
-
-            final TargetSelector resolvedSelector = setModelSelectorHelper.applyModelSelectorScopes(modelTarget, selector);
-            assignmentSelectorMap.put(resolvedSelector, updatedAssignments);
+        for (InternalAssignment a : src.getAssignments()) {
+            assignmentSelectorMap.put(a.toBuilder()
+                    .origin(setModelSelectorHelper.applyModelSelectorScopes(modelTarget, a.getOrigin(), true))
+                    .destination(setModelSelectorHelper.applyModelSelectorScopes(modelTarget, a.getDestination()))
+                    .build());
         }
 
         for (Map.Entry<TargetSelector, Class<?>> entry : src.getSubtypeMap().entrySet()) {
@@ -263,7 +242,7 @@ public final class SelectorMaps {
     }
 
     public boolean hasAssignments() {
-        return !assignmentSelectorMap.getOriginSelectors().getSelectorMap().isEmpty();
+        return !assignmentSelectorMap.byDestination().isEmpty();
     }
 
     public boolean hasSetModels() {
