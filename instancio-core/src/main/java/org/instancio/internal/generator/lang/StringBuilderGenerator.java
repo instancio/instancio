@@ -43,7 +43,7 @@ public class StringBuilderGenerator extends AbstractGenerator<StringBuilder> {
 
     @Override
     protected StringBuilder tryGenerateNonNull(final Random random) {
-        final int length = random.intRange(minLength, maxLength + 1);
+        final int length = random.intRange(minLength, maxLength);
         return new StringBuilder(random.upperCaseAlphabetic(length));
     }
 }
