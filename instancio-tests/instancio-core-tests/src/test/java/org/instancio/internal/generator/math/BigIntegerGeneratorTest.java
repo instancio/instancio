@@ -16,8 +16,13 @@
 package org.instancio.internal.generator.math;
 
 import org.instancio.internal.generator.AbstractGeneratorTestTemplate;
+import org.junit.jupiter.api.Test;
 
 import java.math.BigInteger;
+import java.util.HashSet;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 class BigIntegerGeneratorTest extends AbstractGeneratorTestTemplate<BigInteger, BigIntegerGenerator> {
 
@@ -29,5 +34,48 @@ class BigIntegerGeneratorTest extends AbstractGeneratorTestTemplate<BigInteger, 
     @Override
     protected BigIntegerGenerator generator() {
         return new BigIntegerGenerator(getGeneratorContext());
+    }
+
+    @Test
+    void rangeProducesMoreThan100DistinctValuesAndIncludesNonMultiplesOfTen() {
+        final BigIntegerGenerator gen = generator();
+        gen.range(BigInteger.ZERO, BigInteger.valueOf(1000));
+
+        final Set<BigInteger> distinct = new HashSet<>();
+        for (int i = 0; i < 1000; i++) {
+            final BigInteger value = gen.generate(random);
+            assertThat(value).isBetween(BigInteger.ZERO, BigInteger.valueOf(1000));
+            distinct.add(value);
+        }
+
+        assertThat(distinct).hasSizeGreaterThan(100);
+        assertThat(distinct.stream().anyMatch(v -> v.mod(BigInteger.TEN).signum() != 0)).isTrue();
+    }
+
+    @Test
+    void equalMinAndMaxAlwaysReturnsBound() {
+        final BigIntegerGenerator gen = generator();
+        final BigInteger bound = BigInteger.valueOf(42);
+        gen.range(bound, bound);
+
+        for (int i = 0; i < 10; i++) {
+            assertThat(gen.generate(random)).isEqualTo(bound);
+        }
+    }
+
+    @Test
+    void wideRangeExceedingLongBoundsGeneratesDistinctValuesWithinRange() {
+        final BigIntegerGenerator gen = generator();
+        final BigInteger min = BigInteger.ONE.shiftLeft(80).negate();
+        final BigInteger max = BigInteger.ONE.shiftLeft(80);
+        gen.range(min, max);
+
+        final Set<BigInteger> distinct = new HashSet<>();
+        for (int i = 0; i < 100; i++) {
+            final BigInteger value = gen.generate(random);
+            assertThat(value).isBetween(min, max);
+            distinct.add(value);
+        }
+        assertThat(distinct).hasSizeGreaterThan(90);
     }
 }

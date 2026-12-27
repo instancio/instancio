@@ -74,11 +74,32 @@ public class BigIntegerGenerator extends AbstractRandomComparableNumberGenerator
 
     @Override
     protected BigInteger tryGenerateNonNull(final Random random) {
-        final BigInteger delta = getMax().subtract(getMin());
-        final BigInteger rndDelta = delta
-                .multiply(BigInteger.valueOf(random.intRange(1, 100)))
-                .divide(BigInteger.valueOf(100));
+        final BigInteger min = getMin();
+        final BigInteger delta = getMax().subtract(min);
+        if (delta.signum() == 0) {
+            return min;
+        }
+        if (delta.bitLength() < Long.SIZE) {
+            return min.add(BigInteger.valueOf(random.longRange(0L, delta.longValue())));
+        }
+        return min.add(randomOffset(random, delta));
+    }
 
-        return getMin().add(rndDelta);
+    private static BigInteger randomOffset(final Random random, final BigInteger delta) {
+        final int bitLength = delta.bitLength();
+        final int byteLength = (bitLength + 7) >>> 3;
+        final int excessBits = (byteLength * Byte.SIZE) - bitLength;
+        final int topMask = 0xFF >>> excessBits;
+        final byte[] bytes = new byte[byteLength];
+        while (true) {
+            for (int i = 0; i < byteLength; i++) {
+                bytes[i] = (byte) random.intRange(0, 255);
+            }
+            bytes[0] &= (byte) topMask;
+            final BigInteger offset = new BigInteger(1, bytes);
+            if (offset.compareTo(delta) <= 0) {
+                return offset;
+            }
+        }
     }
 }
