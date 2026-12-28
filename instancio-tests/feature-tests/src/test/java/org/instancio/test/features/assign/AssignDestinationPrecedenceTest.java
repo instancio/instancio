@@ -47,6 +47,8 @@ class AssignDestinationPrecedenceTest {
 
     private record Order(List<Item> items) {}
 
+    private record Holder(Object obj) {}
+
     @Test
     void fieldSelectorFirst() {
         final StringsAbc result = Instancio.of(StringsAbc.class)
@@ -111,6 +113,20 @@ class AssignDestinationPrecedenceTest {
                 .create();
 
         assertThat(result.getB()).isEqualTo("last");
+    }
+
+    @Test
+    void repeatedDestinationShouldOverrideSubtypeOfOverlappingSelector() {
+        final Holder result = Instancio.of(Holder.class)
+                .assign(Assign.valueOf(fields().named("obj"))
+                        .generate(gen -> gen.array().subtype(String[].class)))
+                .assign(Assign.valueOf(fields().named("obj").declaredIn(Holder.class))
+                        .generate(gen -> gen.array().subtype(Integer[].class)))
+                .assign(Assign.valueOf(fields().named("obj"))
+                        .generate(gen -> gen.array().subtype(Long[].class)))
+                .create();
+
+        assertThat(result.obj()).isExactlyInstanceOf(Long[].class);
     }
 
     @Test

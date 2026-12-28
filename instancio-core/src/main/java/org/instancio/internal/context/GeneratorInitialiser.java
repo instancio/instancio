@@ -47,6 +47,8 @@ final class GeneratorInitialiser {
             final InternalGeneratorHint hint = hints.get(InternalGeneratorHint.class);
 
             if (hint != null && hint.targetClass() != null) {
+                // Move a repeated selector to the end so it wins ties in precedence.
+                subtypeMap.remove(targetSelector);
                 subtypeMap.put(targetSelector, hint.targetClass());
             }
         }
