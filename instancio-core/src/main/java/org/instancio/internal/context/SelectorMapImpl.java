@@ -244,7 +244,7 @@ final class SelectorMapImpl<V> implements SelectorMap<V> {
                     && SelectorScopeMatcher.matches(predicateSelector.getScopes(), targetNode, frame);
         }
 
-        if (isMatch && markUsed) {
+        if (isMatch && markUsed && !unusedSelectors.isEmpty()) {
             unusedSelectors.remove(predicateSelector);
         }
 
