@@ -204,7 +204,8 @@ class InstancioEngine {
 
         int retryCount = 0;
 
-        while (!isResultAccepted(node, generatorResult)) {
+        // A delayed result has no value to filter until its origin becomes available.
+        while (!generatorResult.isDelayed() && !isResultAccepted(node, generatorResult)) {
             if (++retryCount > maxGenerationAttempts) {
 
                 if (context.getSettings().get(Keys.FAIL_ON_MAX_GENERATION_ATTEMPTS_REACHED)) {
@@ -931,27 +932,28 @@ class InstancioEngine {
             final @Nullable Object[] args,
             final Map<InternalNode, GeneratorResult> preGenerated) {
 
-        int threshold = delayedComponentQueue.size();
+        // Retry until a full pass fails to resolve any more components.
+        int remaining = delayedComponentQueue.size();
 
-        while (!delayedComponentQueue.isEmpty()) {
+        while (remaining > 0) {
             final DelayedConstructorComponentNode entry = delayedComponentQueue.removeLast();
             final GeneratorResult result = createObject(entry.node());
 
             LOG.trace("Attempt to create delayed constructor component: {}", entry.node());
 
             if (result.isDelayed()) {
-                threshold--;
+                remaining--;
                 delayedComponentQueue.addFirst(entry);
+                continue;
+            }
 
-            } else if (!result.isUnresolved()) {
+            remaining = delayedComponentQueue.size();
+            if (!result.isUnresolved()) {
                 if (entry.isNonParameterField()) {
                     preGenerated.put(entry.node(), result);
                 } else {
                     args[entry.argIndex()] = result.getValue();
                 }
-            }
-            if (threshold == 0) {
-                break;
             }
         }
     }
