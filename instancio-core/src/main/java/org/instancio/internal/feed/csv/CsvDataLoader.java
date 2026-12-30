@@ -38,6 +38,8 @@ public final class CsvDataLoader implements DataLoader<List<String[]>> {
 
     private static final String UTF8_BOM = "\uFEFF";
 
+    private record CacheKey(Object sourceKey, String commentPrefix, char delimiter, FeedDataTrim trim) {}
+
     private final FeedDataTrim feedDataTrim;
     private final String commentChar;
     private final char delimiter;
@@ -46,6 +48,11 @@ public final class CsvDataLoader implements DataLoader<List<String[]>> {
         this.feedDataTrim = formatOptions.getFeedDataTrim();
         this.commentChar = formatOptions.getCommentPrefix();
         this.delimiter = formatOptions.getDelimiter();
+    }
+
+    @Override
+    public Object getCacheKey(final Object sourceKey) {
+        return new CacheKey(sourceKey, commentChar, delimiter, feedDataTrim);
     }
 
     @Override
