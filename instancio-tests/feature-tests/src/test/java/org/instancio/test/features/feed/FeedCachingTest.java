@@ -20,6 +20,7 @@ import org.instancio.feed.Feed;
 import org.instancio.junit.InstancioExtension;
 import org.instancio.junit.WithSettings;
 import org.instancio.settings.FeedDataAccess;
+import org.instancio.settings.FeedDataTrim;
 import org.instancio.settings.Keys;
 import org.instancio.settings.Settings;
 import org.instancio.test.support.pojo.feed.FeedWithTag;
@@ -27,14 +28,17 @@ import org.instancio.test.support.tags.Feature;
 import org.instancio.test.support.tags.FeatureTag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.instancio.Select.root;
 
 /**
- * Verifies that caching logic takes tag key into account when
- * different tag keys are used. This is done by creating feed
- * instances for the same resource, but with different tag keys.
+ * Verifies that feeds using the same data source respect their own tag keys and CSV format options.
  */
 @FeatureTag({Feature.FEED, Feature.APPLY_FEED})
 @ExtendWith(InstancioExtension.class)
@@ -114,5 +118,81 @@ class FeedCachingTest {
 
         assertThat(feed1.getTag()).isEqualTo("EN");
         assertThat(feed2.getId()).isEqualTo(203);
+    }
+
+    @Feed.Source(string = "value\n#first\nsecond")
+    private interface HashFirst extends Feed {}
+
+    @Feed.Source(string = "value\n#first\nsecond")
+    private interface SlashesFirst extends Feed {}
+
+    @Test
+    void differentCommentPrefixes() {
+        assertThat(firstValue(HashFirst.class, "#")).isEqualTo("second");
+        assertThat(firstValue(HashFirst.class, "//")).isEqualTo("#first");
+    }
+
+    @Test
+    void differentCommentPrefixesInReverseOrder() {
+        assertThat(firstValue(SlashesFirst.class, "//")).isEqualTo("#first");
+        assertThat(firstValue(SlashesFirst.class, "#")).isEqualTo("second");
+    }
+
+    private static String firstValue(Class<? extends Feed> feedClass, String prefix) {
+        return Instancio.ofFeed(feedClass)
+                .dataAccess(FeedDataAccess.SEQUENTIAL)
+                .formatOptions(format -> format.csv().commentPrefix(prefix))
+                .create()
+                .stringSpec("value").get();
+    }
+
+    @Feed.Source(string = "value\n  foo  ")
+    private interface PaddedValue extends Feed {}
+
+    @Test
+    void differentTrimSettings() {
+        final Feed trimmed = Instancio.ofFeed(PaddedValue.class)
+                .withSetting(Keys.FEED_DATA_TRIM, FeedDataTrim.UNQUOTED)
+                .create();
+        final Feed untrimmed = Instancio.ofFeed(PaddedValue.class)
+                .withSetting(Keys.FEED_DATA_TRIM, FeedDataTrim.NONE)
+                .create();
+
+        assertThat(trimmed.stringSpec("value").get()).isEqualTo("foo");
+        assertThat(untrimmed.stringSpec("value").get()).isEqualTo("  foo  ");
+    }
+
+    @Feed.Source(string = "value,other;value\nfoo,bar;baz")
+    private interface DelimitedValues extends Feed {}
+
+    @Test
+    void differentDelimiters() {
+        final Feed comma = Instancio.ofFeed(DelimitedValues.class)
+                .formatOptions(format -> format.csv().delimiter(','))
+                .create();
+        final Feed semicolon = Instancio.ofFeed(DelimitedValues.class)
+                .formatOptions(format -> format.csv().delimiter(';'))
+                .create();
+
+        assertThat(comma.stringSpec("value").get()).isEqualTo("foo");
+        assertThat(semicolon.stringSpec("value").get()).isEqualTo("baz");
+    }
+
+    @Test
+    void equivalentCsvOptionsReuseParsedData(@TempDir final Path dir) throws IOException {
+        final Path file = dir.resolve("feed.csv");
+        Files.writeString(file, "value\nfirst");
+        final Feed original = Instancio.ofFeed(Feed.class)
+                .withDataSource(source -> source.ofFile(file))
+                .create();
+        assertThat(original.stringSpec("value").get()).isEqualTo("first");
+
+        // Change the file contents so a second read can be distinguished from a cache hit.
+        Files.writeString(file, "value\nsecond");
+        final Feed equivalent = Instancio.ofFeed(Feed.class)
+                .withDataSource(source -> source.ofFile(file))
+                .formatOptions(format -> format.csv().delimiter(',').trim(FeedDataTrim.UNQUOTED))
+                .create();
+        assertThat(equivalent.stringSpec("value").get()).isEqualTo("first");
     }
 }

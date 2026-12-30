@@ -29,6 +29,13 @@ public interface DataLoader<T> {
     @SuppressWarnings(Sonar.DEFINE_DEDICATED_EXCEPTION)
     T load(DataSource dataSource) throws Exception; //NOPMD
 
+    /**
+     * Loaders with configurable parsing rules must include them in the cache key.
+     */
+    default Object getCacheKey(final Object sourceKey) {
+        return sourceKey;
+    }
+
     default InputStream getInputStream(final DataSource dataSource) throws IOException {
         return Verify.notNull(dataSource.getInputStream(), "null InputStream");
     }

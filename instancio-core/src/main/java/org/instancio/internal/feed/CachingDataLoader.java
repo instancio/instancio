@@ -42,7 +42,7 @@ public class CachingDataLoader {
         final String tagKey = feedContext.getTagKey();
 
         final Object cacheKey = dataSource instanceof CacheableDataSource cacheableDataSource
-                ? cacheableDataSource.getKey()
+                ? dataLoader.getCacheKey(cacheableDataSource.getKey())
                 : null;
 
         if (cacheKey == null) {
