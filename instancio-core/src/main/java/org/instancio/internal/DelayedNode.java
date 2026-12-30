@@ -15,38 +15,17 @@
  */
 package org.instancio.internal;
 
+import org.instancio.internal.generation.AssignmentObjectStore;
 import org.instancio.internal.generator.GeneratorResult;
 import org.instancio.internal.nodes.InternalNode;
 import org.instancio.internal.selectors.ElementFrameStack.Frame;
 import org.jspecify.annotations.Nullable;
 
-public final class DelayedNode {
-    private final InternalNode node;
-    private final GeneratorResult parentResult;
-    private final @Nullable Frame capturedFrame;
-
-    DelayedNode(
-            final InternalNode node,
-            final GeneratorResult parentResult,
-            @Nullable final Frame capturedFrame) {
-
-        this.node = node;
-        this.parentResult = parentResult;
-        this.capturedFrame = capturedFrame;
-    }
-
-    public InternalNode getNode() {
-        return node;
-    }
-
-    GeneratorResult getParentResult() {
-        return parentResult;
-    }
-
-    @Nullable
-    Frame getCapturedFrame() {
-        return capturedFrame;
-    }
+record DelayedNode(
+        InternalNode node,
+        GeneratorResult parentResult,
+        @Nullable Frame capturedFrame,
+        AssignmentObjectStore.Scope scope) {
 
     @Override
     public String toString() {

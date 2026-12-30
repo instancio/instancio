@@ -165,14 +165,17 @@ class InstancioEngine {
         int i = delayedNodeQueue.size();
         while (i >= 0 && !delayedNodeQueue.isEmpty()) {
             final DelayedNode entry = delayedNodeQueue.removeFirst();
-            final ElementFrameStack.Frame capturedFrame = entry.getCapturedFrame();
+            final ElementFrameStack.Frame capturedFrame = entry.capturedFrame();
             if (capturedFrame != null) {
                 elementFrameStack.push(capturedFrame);
             }
+            final AssignmentObjectStore.Scope previous = assignmentObjectStore.currentScope();
+            assignmentObjectStore.restoreScope(entry.scope());
             final GeneratorResult result;
             try {
-                result = createObject(entry.getNode());
+                result = createObject(entry.node());
             } finally {
+                assignmentObjectStore.restoreScope(previous);
                 if (capturedFrame != null) {
                     elementFrameStack.pop();
                 }
@@ -182,10 +185,10 @@ class InstancioEngine {
                 i--;
                 delayedNodeQueue.addLast(entry);
             } else {
-                final GeneratorResult parentResult = entry.getParentResult();
+                final GeneratorResult parentResult = entry.parentResult();
                 final Object parentResultValue = requireNonNull(parentResult.getValue());
                 final Assigner assigner = assignerResolver.resolve(parentResult);
-                assignValue(parentResultValue, entry.getNode(), result, assigner);
+                assignValue(parentResultValue, entry.node(), result, assigner);
             }
         }
 
@@ -302,8 +305,7 @@ class InstancioEngine {
         if (elementNode.is(NodeKind.POJO)) {
             final Object[] array = (Object[]) requireNonNull(result.getValue());
             for (Object element : array) {
-                final GeneratorResult elementResult = GeneratorResult.resolved(element, result.getHints());
-                populateChildren(elementNode.getChildren(), elementResult);
+                populateExistingElement(elementNode, element, result.getHints());
             }
         }
     }
@@ -313,9 +315,22 @@ class InstancioEngine {
         if (elementNode.is(NodeKind.POJO)) {
             final Iterable<?> iterable = (Iterable<?>) requireNonNull(result.getValue());
             for (Object element : iterable) {
-                final GeneratorResult elementResult = GeneratorResult.resolved(element, result.getHints());
-                populateChildren(elementNode.getChildren(), elementResult);
+                populateExistingElement(elementNode, element, result.getHints());
             }
+        }
+    }
+
+    private void populateExistingElement(
+            final InternalNode elementNode, @Nullable final Object element, final Hints hints) {
+
+        if (element == null || elementNode.getChildren().isEmpty()) {
+            return;
+        }
+        assignmentObjectStore.enterScope(requireNonNull(elementNode.getParent()));
+        try {
+            populateChildren(elementNode.getChildren(), GeneratorResult.resolved(element, hints));
+        } finally {
+            assignmentObjectStore.exitScope();
         }
     }
 
@@ -324,17 +339,34 @@ class InstancioEngine {
         final InternalNode valueNode = node.getChildren().get(1);
         final Map<?, ?> map = (Map<?, ?>) requireNonNull(result.getValue());
 
-        for (Map.Entry<?, ?> entry : map.entrySet()) {
-            final Object k = entry.getKey();
-            final Object v = entry.getValue();
+        populateMapEntries(node, map, result.getHints(),
+                keyNode.is(NodeKind.POJO) ? keyNode.getChildren() : List.of(),
+                valueNode.is(NodeKind.POJO) ? valueNode.getChildren() : List.of());
+    }
 
-            if (keyNode.is(NodeKind.POJO)) {
-                final GeneratorResult keyResult = GeneratorResult.resolved(k, result.getHints());
-                populateChildren(keyNode.getChildren(), keyResult);
-            }
-            if (valueNode.is(NodeKind.POJO)) {
-                final GeneratorResult valueResult = GeneratorResult.resolved(v, result.getHints());
-                populateChildren(valueNode.getChildren(), valueResult);
+    private void populateMapEntries(
+            final InternalNode node,
+            final Map<?, ?> map,
+            final Hints hints,
+            final List<InternalNode> keyChildren,
+            final List<InternalNode> valueChildren) {
+
+        if (keyChildren.isEmpty() && valueChildren.isEmpty()) {
+            return;
+        }
+
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+            // A key and its value can depend on each other within the same entry.
+            assignmentObjectStore.enterScope(node);
+            try {
+                if (!keyChildren.isEmpty()) {
+                    populateChildren(keyChildren, GeneratorResult.resolved(entry.getKey(), hints));
+                }
+                if (!valueChildren.isEmpty()) {
+                    populateChildren(valueChildren, GeneratorResult.resolved(entry.getValue(), hints));
+                }
+            } finally {
+                assignmentObjectStore.exitScope();
             }
         }
     }
@@ -356,14 +388,7 @@ class InstancioEngine {
         final InternalNode valueNode = node.getChildren().get(1);
         final Hints hints = generatorResult.getHints();
 
-        // Populated objects that were created/added in the generator itself
-        for (Map.Entry<Object, Object> entry : map.entrySet()) {
-            final List<InternalNode> keyNodeChildren = keyNode.getChildren();
-            final List<InternalNode> valueNodeChildren = valueNode.getChildren();
-
-            populateChildren(keyNodeChildren, GeneratorResult.resolved(entry.getKey(), hints));
-            populateChildren(valueNodeChildren, GeneratorResult.resolved(entry.getValue(), hints));
-        }
+        populateMapEntries(node, map, hints, keyNode.getChildren(), valueNode.getChildren());
 
         if (context.isEffectivelyIgnored(keyNode) || context.isEffectivelyIgnored(valueNode)) {
             return generatorResult;
@@ -383,10 +408,15 @@ class InstancioEngine {
 
         while (remaining > 0) {
 
-            assignmentObjectStore.enterScope();
-            final GeneratorResult mapKeyResult = createObject(keyNode, nullableKey);
-            final GeneratorResult mapValueResult = createObject(valueNode, nullableValue);
-            assignmentObjectStore.exitScope();
+            final GeneratorResult mapKeyResult;
+            final GeneratorResult mapValueResult;
+            assignmentObjectStore.enterScope(node);
+            try {
+                mapKeyResult = createObject(keyNode, nullableKey);
+                mapValueResult = createObject(valueNode, nullableValue);
+            } finally {
+                assignmentObjectStore.exitScope();
+            }
 
             if (mapKeyResult.isDelayed() || mapValueResult.isDelayed()) {
                 return GeneratorResult.delayedResult();
@@ -494,9 +524,7 @@ class InstancioEngine {
             final Object elementValue = Array.get(arrayObj, i);
 
             // Populate objects created by user within the generator
-            if (elementValue != null) {
-                populateChildren(elementNode.getChildren(), GeneratorResult.resolved(elementValue, hints));
-            }
+            populateExistingElement(elementNode, elementValue, hints);
 
             // Current element may have been set by a custom generator.
             // withElements will always override null values in object arrays
@@ -524,9 +552,7 @@ class InstancioEngine {
             final Object currentValue = Array.get(arrayObj, i);
 
             // Populate objects created by user within the generator
-            if (currentValue != null) {
-                populateChildren(elementNode.getChildren(), GeneratorResult.resolved(currentValue, hints));
-            }
+            populateExistingElement(elementNode, currentValue, hints);
 
             if (nodeFilter.filter(elementNode, action, currentValue) == NodeFilterResult.SKIP) {
                 continue;
@@ -591,7 +617,6 @@ class InstancioEngine {
             ArrayUtils.shuffle(arrayObj, context.getRandom());
         }
 
-        assignmentObjectStore.clearCrossElementValuesFor(node);
         return GeneratorResult.resolved(arrayObj, hints);
     }
 
@@ -633,8 +658,7 @@ class InstancioEngine {
 
         // Populated objects that were created/added in the generator itself
         for (Object element : collection) {
-            final List<InternalNode> elementNodeChildren = elementNode.getChildren();
-            populateChildren(elementNodeChildren, GeneratorResult.resolved(element, hints));
+            populateExistingElement(elementNode, element, hints);
         }
 
         if (elementNode.isStaticallyIgnored()) {
@@ -736,7 +760,6 @@ class InstancioEngine {
             CollectionUtils.shuffle(collection, context.getRandom());
         }
 
-        assignmentObjectStore.clearCrossElementValuesFor(node);
         return containerFactoriesHandler.substituteResult(node, generatorResult);
     }
 
@@ -812,7 +835,7 @@ class InstancioEngine {
             final boolean nullableElements) {
 
         elementFrameStack.push(containerNode, index, containerSize);
-        assignmentObjectStore.enterScope();
+        assignmentObjectStore.enterScope(containerNode);
         try {
             return createObject(elementNode, nullableElements);
         } finally {
@@ -1101,7 +1124,8 @@ class InstancioEngine {
                         : preGeneratedResult;
 
                 if (result.isDelayed()) {
-                    delayedNodeQueue.addLast(new DelayedNode(child, generatorResult, elementFrameStack.peek()));
+                    delayedNodeQueue.addLast(new DelayedNode(
+                            child, generatorResult, elementFrameStack.peek(), assignmentObjectStore.currentScope()));
                 } else {
                     assignValue(parentObject, child, result, assigner);
                 }
@@ -1188,12 +1212,15 @@ class InstancioEngine {
             for (int i = 0; i < remaining; i++) {
                 final @Nullable Object[] args = new Object[children.size()];
 
-                assignmentObjectStore.enterScope();
-                for (int j = 0; j < children.size(); j++) {
-                    final GeneratorResult childResult = createObject(children.get(j));
-                    args[j] = childResult.getValue();
+                assignmentObjectStore.enterScope(node);
+                try {
+                    for (int j = 0; j < children.size(); j++) {
+                        final GeneratorResult childResult = createObject(children.get(j));
+                        args[j] = childResult.getValue();
+                    }
+                } finally {
+                    assignmentObjectStore.exitScope();
                 }
-                assignmentObjectStore.exitScope();
                 addFunction.addTo(generatorResult.getValue(), args);
             }
         }
