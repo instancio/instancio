@@ -85,7 +85,8 @@ public final class ErrorHandler {
             if (LOG.isTraceEnabled()) {
                 LOG.trace(SUPPRESSION_REASON, t);
             } else {
-                Log.msg(Log.Category.SUPPRESSED_ERROR, SUPPRESSION_REASON, t);
+                Log.msg(Log.Category.SUPPRESSED_ERROR, "{}\n{}: {}",
+                        SUPPRESSION_REASON, t.getClass().getName(), t.getMessage());
             }
         }
     }

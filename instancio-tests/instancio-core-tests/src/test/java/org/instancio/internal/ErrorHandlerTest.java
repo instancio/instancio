@@ -15,6 +15,10 @@
  */
 package org.instancio.internal;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.instancio.exception.InstancioApiException;
 import org.instancio.exception.InstancioException;
 import org.instancio.exception.InstancioTerminatingException;
@@ -22,6 +26,8 @@ import org.instancio.exception.UnusedSelectorException;
 import org.instancio.internal.context.ModelContext;
 import org.instancio.settings.Keys;
 import org.instancio.settings.Settings;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -29,6 +35,7 @@ import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.slf4j.LoggerFactory;
 
 import java.util.Collections;
 import java.util.function.Supplier;
@@ -116,6 +123,79 @@ class ErrorHandlerTest {
                     .isExactlyInstanceOf(InstancioException.class)
                     .hasCause(RUNTIME_EXCEPTION)
                     .hasMessageContainingAll(SUBMIT_BUG_REPORT_MESSAGE);
+        }
+    }
+
+    @Nested
+    class SuppressedErrorLogging {
+
+        private static final String SUPPRESSED_ERROR_LOGGER = "org.instancio.log.suppressed.error";
+
+        private final Logger suppressedErrorLogger = (Logger) LoggerFactory.getLogger(SUPPRESSED_ERROR_LOGGER);
+        private final Logger errorHandlerLogger = (Logger) LoggerFactory.getLogger(ErrorHandler.class);
+        private final ListAppender<ILoggingEvent> suppressedErrorAppender = new ListAppender<>();
+        private final ListAppender<ILoggingEvent> errorHandlerAppender = new ListAppender<>();
+        private Level previousErrorHandlerLevel;
+
+        @BeforeEach
+        void setUp() {
+            previousErrorHandlerLevel = errorHandlerLogger.getLevel();
+            suppressedErrorAppender.start();
+            errorHandlerAppender.start();
+            suppressedErrorLogger.addAppender(suppressedErrorAppender);
+            errorHandlerLogger.addAppender(errorHandlerAppender);
+        }
+
+        @AfterEach
+        void tearDown() {
+            suppressedErrorLogger.detachAppender(suppressedErrorAppender);
+            errorHandlerLogger.detachAppender(errorHandlerAppender);
+            suppressedErrorAppender.stop();
+            errorHandlerAppender.stop();
+            errorHandlerLogger.setLevel(previousErrorHandlerLevel);
+        }
+
+        @Test
+        void logsMessageWithoutStackTraceAtWarnLevel() {
+            errorHandlerLogger.setLevel(Level.INFO);
+
+            final ErrorHandler errorHandler = new ErrorHandler(
+                    ModelContext.builder(String.class)
+                            .withSetting(Keys.FAIL_ON_ERROR, false)
+                            .build());
+
+            assertThat(errorHandler.conditionalFailOnError(supplierThrowing(RUNTIME_EXCEPTION))).isEmpty();
+
+            assertThat(errorHandlerAppender.list).isEmpty();
+            assertThat(suppressedErrorAppender.list).hasSize(1);
+
+            final ILoggingEvent event = suppressedErrorAppender.list.get(0);
+            assertThat(event.getLevel()).isEqualTo(Level.WARN);
+            assertThat(event.getThrowableProxy()).isNull();
+            assertThat(event.getFormattedMessage())
+                    .contains("Suppressed error because Keys.FAIL_ON_ERROR (fail.on.error) is disabled.")
+                    .contains(RUNTIME_EXCEPTION.getClass().getName() + ": " + EXCEPTION_MSG);
+        }
+
+        @Test
+        void logsStackTraceAtTraceLevel() {
+            errorHandlerLogger.setLevel(Level.TRACE);
+
+            final ErrorHandler errorHandler = new ErrorHandler(
+                    ModelContext.builder(String.class)
+                            .withSetting(Keys.FAIL_ON_ERROR, false)
+                            .build());
+
+            assertThat(errorHandler.conditionalFailOnError(supplierThrowing(RUNTIME_EXCEPTION))).isEmpty();
+
+            assertThat(suppressedErrorAppender.list).isEmpty();
+            assertThat(errorHandlerAppender.list).hasSize(1);
+
+            final ILoggingEvent event = errorHandlerAppender.list.get(0);
+            assertThat(event.getLevel()).isEqualTo(Level.TRACE);
+            assertThat(event.getThrowableProxy()).isNotNull();
+            assertThat(event.getThrowableProxy().getClassName()).isEqualTo(RuntimeException.class.getName());
+            assertThat(event.getThrowableProxy().getMessage()).isEqualTo(EXCEPTION_MSG);
         }
     }
 

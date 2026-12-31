@@ -4453,7 +4453,7 @@ Set<Boolean> set = Instancio.ofSet(Boolean.class)
 
 Since  it is not possible to create a `Set` of 10 booleans, Instancio will generate a set of size 2,
 containing values `true` and `false`. However, internally, this use case will produce an exception
-that is suppressed by default. At `DEBUG` log level, Instancio will report the following:
+that is suppressed by default. At `WARN` log level, Instancio will report the following:
 
 ```
 Suppressed error because Keys.FAIL_ON_ERROR (fail.on.error) is disabled.
