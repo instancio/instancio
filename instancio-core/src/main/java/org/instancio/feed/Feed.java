@@ -39,14 +39,13 @@ import java.lang.annotation.Target;
  *
  * <p>Examples of the first three use cases are provided below. To illustrate
  * the usage, we will assume the existence of a {@code persons.csv} file
- * with the following contents (formatted for clarity):
+ * starting with the following rows (formatted for clarity):
  *
  * <pre>
  * firstName, lastName, age
  * John,      Doe,      21
  * Alice,     Smith,    34
  * Bob,       Brown,    67
- * # snip...
  * </pre>
  *
  * <h2>1. Generating values using methods defined by a feed</h2>

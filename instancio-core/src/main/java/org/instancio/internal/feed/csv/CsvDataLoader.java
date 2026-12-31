@@ -38,21 +38,21 @@ public final class CsvDataLoader implements DataLoader<List<String[]>> {
 
     private static final String UTF8_BOM = "\uFEFF";
 
-    private record CacheKey(Object sourceKey, String commentPrefix, char delimiter, FeedDataTrim trim) {}
+    private record CacheKey(Object sourceKey, @Nullable String commentPrefix, char delimiter, FeedDataTrim trim) {}
 
     private final FeedDataTrim feedDataTrim;
-    private final String commentChar;
+    private final @Nullable String commentPrefix;
     private final char delimiter;
 
     CsvDataLoader(final InternalCsvFormatOptions formatOptions) {
         this.feedDataTrim = formatOptions.getFeedDataTrim();
-        this.commentChar = formatOptions.getCommentPrefix();
+        this.commentPrefix = formatOptions.getCommentPrefix();
         this.delimiter = formatOptions.getDelimiter();
     }
 
     @Override
     public Object getCacheKey(final Object sourceKey) {
-        return new CacheKey(sourceKey, commentChar, delimiter, feedDataTrim);
+        return new CacheKey(sourceKey, commentPrefix, delimiter, feedDataTrim);
     }
 
     @Override
@@ -71,7 +71,7 @@ public final class CsvDataLoader implements DataLoader<List<String[]>> {
                         line = line.substring(UTF8_BOM.length());
                     }
                 }
-                if (line.isEmpty() || line.startsWith(commentChar)) {
+                if (line.isEmpty() || (commentPrefix != null && line.startsWith(commentPrefix))) {
                     continue;
                 }
                 String[] tokens = parseLine(line);
