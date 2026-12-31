@@ -56,9 +56,9 @@ public interface FormatOptionsProvider {
         interface CsvFormatOptions extends FormatOptions {
 
             /**
-             * Sets the comment prefix (lines starting with
-             * this prefix will be treated as comments);
-             * default value is {@code "#"}.
+             * Enables comments by skipping lines that start with the given
+             * prefix. For example, {@code commentPrefix("#")} skips lines
+             * starting with {@code #}. Comments are disabled by default.
              *
              * @param commentPrefix the prefix for comment lines
              * @return builder reference

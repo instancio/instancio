@@ -3181,12 +3181,11 @@ of the classpath (e.g., `src/test/resources/persons.csv`):
 
 !!! info "The sample data is referenced in all subsequent examples."
 
-```csv title="persons.csv (formatted for clarity)"
+```csv title="persons.csv (first three records, formatted for clarity)"
 firstName, lastName, dateOfBirth, gender
 John,      Doe,      2001-11-22,  MALE
 Alice,     Smith,    1977-07-15,  FEMALE
 Bob,       Brown,    1999-12-01,  MALE
-# snip...
 ```
 
 and the `Person` class defined as:
@@ -3786,7 +3785,8 @@ Person person = Instancio.of(Person.class)
 The CSV format allows for configuring various options to customise how data is interpreted:
 
 - Delimiter Character: Specifies the character used to separate fields in the CSV data.
-- Comment Prefix: Defines the prefix used to identify comment lines within the CSV data.
+- Comment Prefix: Comments are disabled by default. Use `commentPrefix(String)` to skip lines
+  starting with the specified prefix. To restore the previous behaviour, use `commentPrefix("#")`.
 - Whitespace Trimming: Controls whether leading and trailing whitespace around fields should be trimmed.
 
 These options enable defining data in a customised CSV format, as shown in the example below:

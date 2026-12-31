@@ -103,6 +103,40 @@ class FeedFormatCsvTest {
     }
 
     @Test
+    void shouldKeepLinesStartingWithHashByDefault() {
+        final Feed feed = Instancio.ofFeed(Feed.class)
+                .withDataSource(source -> source.ofString("hex,name\n#FF0000,red\n#0000FF,blue"))
+                .create();
+
+        assertThat(feed.stringSpec("hex").get()).isEqualTo("#FF0000");
+        assertThat(feed.stringSpec("hex").get()).isEqualTo("#0000FF");
+    }
+
+    @Test
+    void shouldKeepLinesStartingWithHashWhenOnlyDelimiterIsConfigured() {
+        final Feed feed = Instancio.ofFeed(Feed.class)
+                .withDataSource(source -> source.ofString("hex;name\n#FF0000;red"))
+                .formatOptions(format -> format.csv().delimiter(';'))
+                .create();
+
+        assertThat(feed.stringSpec("hex").get()).isEqualTo("#FF0000");
+    }
+
+    @Feed.Source(string = "value\n# comment\nabc#123")
+    private interface Values extends Feed {}
+
+    @Test
+    void shouldSkipLinesStartingWithConfiguredCommentPrefix() {
+        final Feed defaultFeed = Instancio.createFeed(Values.class);
+        final Feed feedWithComments = Instancio.ofFeed(Values.class)
+                .formatOptions(format -> format.csv().commentPrefix("#"))
+                .create();
+
+        assertThat(defaultFeed.stringSpec("value").get()).isEqualTo("# comment");
+        assertThat(feedWithComments.stringSpec("value").get()).isEqualTo("abc#123");
+    }
+
+    @Test
     void csvWithUtf8ByteOrderMark() {
         final Feed feed = Instancio.ofFeed(Feed.class)
                 .withDataSource(source -> source.ofString("\uFEFFfirstName,lastName\nJohn,Doe"))
@@ -116,6 +150,7 @@ class FeedFormatCsvTest {
     void csvWithByteOrderMarkBeforeCommentLine() {
         final Feed feed = Instancio.ofFeed(Feed.class)
                 .withDataSource(source -> source.ofString("\uFEFF# comment\nfirstName,lastName\nJohn,Doe"))
+                .formatOptions(format -> format.csv().commentPrefix("#"))
                 .create();
 
         assertThat(feed.stringSpec("firstName").get()).isEqualTo("John");
