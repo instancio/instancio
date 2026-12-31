@@ -21,6 +21,7 @@ import org.instancio.generator.specs.Ip4Spec;
 import org.instancio.internal.ApiValidator;
 import org.instancio.internal.generator.AbstractGenerator;
 import org.instancio.internal.util.Fail;
+import org.instancio.internal.util.Verify;
 import org.jspecify.annotations.Nullable;
 
 public class Ip4Generator extends AbstractGenerator<String> implements Ip4Spec {
@@ -71,15 +72,14 @@ public class Ip4Generator extends AbstractGenerator<String> implements Ip4Spec {
 
     // Source: https://stackoverflow.com/questions/62124452
     private static String generateFromCidr(final Random random, final String cidr) {
-        final String[] cidrValue = cidr.split("/");
-        final String[] buf = cidrValue[0].split("\\.");
-        final byte[] ip = {
-                (byte) Integer.parseInt(buf[0]),
-                (byte) Integer.parseInt(buf[1]),
-                (byte) Integer.parseInt(buf[2]),
-                (byte) Integer.parseInt(buf[3])};
+        final String[] cidrValue = split(cidr, "/", 2);
+        final String[] octets = split(cidrValue[0], "\\.", 4);
+        final byte[] ip = new byte[4];
+        for (int i = 0; i < ip.length; i++) {
+            ip[i] = (byte) parseInRange(octets[i], 255);
+        }
 
-        final int prefixLength = Integer.parseInt(cidrValue[1]);
+        final int prefixLength = parseInRange(cidrValue[1], 32);
         final int value = (int) (0xffffffffL << (32 - prefixLength));
         final byte[] subnet = {
                 (byte) (value >>> 24),
@@ -100,5 +100,17 @@ public class Ip4Generator extends AbstractGenerator<String> implements Ip4Spec {
                 random.intRange(Byte.toUnsignedInt(from[1]), Byte.toUnsignedInt(to[1])),
                 random.intRange(Byte.toUnsignedInt(from[2]), Byte.toUnsignedInt(to[2])),
                 random.intRange(Byte.toUnsignedInt(from[3]), Byte.toUnsignedInt(to[3])));
+    }
+
+    private static String[] split(final String value, final String regex, final int expectedParts) {
+        final String[] parts = value.split(regex, -1);
+        Verify.isTrue(parts.length == expectedParts, "Expected %s parts: '%s'", expectedParts, value);
+        return parts;
+    }
+
+    private static int parseInRange(final String value, final int max) {
+        final int result = Integer.parseInt(value);
+        Verify.isTrue(result >= 0 && result <= max, "Must be between 0 and %s: '%s'", max, value);
+        return result;
     }
 }
