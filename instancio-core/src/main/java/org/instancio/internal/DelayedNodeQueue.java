@@ -66,7 +66,7 @@ public final class DelayedNodeQueue {
     // Only used for error reporting
     public Stream<InternalNode> unresolvedNodes() {
         return Stream.concat(
-                        delayedNodes.stream().map(DelayedNode::getNode),
+                        delayedNodes.stream().map(DelayedNode::node),
                         delayedConstructorNodes.stream())
                 .distinct();
     }

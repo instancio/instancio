@@ -910,6 +910,16 @@ class ElementOfSelectorAssignTest {
         }
 
         @Test
+        void wrappingAnElementOfOriginInAGroupCannotBypassValidation() {
+            final TargetSelector origin = all(elementOf(field(rootClass, "abcElements1")).first());
+            final TargetSelector destination = field(rootClass, "abc");
+
+            assertThatThrownBy(() -> valueOf(origin).to(destination))
+                    .isInstanceOf(InstancioApiException.class)
+                    .hasMessageContaining("origin selector cannot be a group");
+        }
+
+        @Test
         void elementOfOrigin_toNonElementOfDestination_throwsException() {
             final TargetSelector origin = elementOf(field(rootClass, "abcElements1"))
                     .first()

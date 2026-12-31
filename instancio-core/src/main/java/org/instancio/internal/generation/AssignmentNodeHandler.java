@@ -78,7 +78,7 @@ class AssignmentNodeHandler implements NodeHandler {
                 return userSuppliedGeneratorProcessor.getGeneratorResult(node, assignmentGenerator);
             }
 
-            final GeneratorResult candidateResult = assignmentObjectStore.getValue(assignment.getDestination());
+            final GeneratorResult candidateResult = assignmentObjectStore.getValue(assignment);
 
             if (candidateResult == null) {
                 LOG.trace("Delayed result for {}", assignment.getDestination());

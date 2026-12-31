@@ -15,6 +15,7 @@
  */
 package org.instancio.test.features.selector;
 
+import lombok.Data;
 import org.instancio.ElementOfSelector;
 import org.instancio.Instancio;
 import org.instancio.InstancioApi;
@@ -25,9 +26,11 @@ import org.instancio.junit.WithSettings;
 import org.instancio.settings.Keys;
 import org.instancio.settings.Settings;
 import org.instancio.test.support.pojo.arrays.primitive.WithIntArray;
+import org.instancio.test.support.pojo.collections.lists.ListString;
 import org.instancio.test.support.pojo.misc.AbcArrayHolder;
 import org.instancio.test.support.pojo.misc.AbcListHolder;
 import org.instancio.test.support.pojo.misc.StringsAbc;
+import org.instancio.test.support.pojo.record.AbcListPairRecord;
 import org.instancio.test.support.tags.Feature;
 import org.instancio.test.support.tags.FeatureTag;
 import org.junit.jupiter.api.Test;
@@ -42,6 +45,7 @@ import static org.instancio.Assign.valueOf;
 import static org.instancio.Select.all;
 import static org.instancio.Select.elementOf;
 import static org.instancio.Select.field;
+import static org.instancio.Select.root;
 import static org.instancio.test.support.asserts.ObjectGraphAssert.assertThatGraph;
 
 /**
@@ -84,7 +88,7 @@ class ElementOfSelectorDelayedResolutionTest {
 
     @Test
     void objectArray_backwardCopyOfNullOrigin_leavesDestinationNull() {
-        final ElementOfSelector elementSelector = elementOf(field(AbcArrayHolder::getAbcElements1));
+        final ElementOfSelector elementSelector = elementOf(AbcArrayHolder::getAbcElements1);
 
         final AbcArrayHolder result = Instancio.of(AbcArrayHolder.class)
                 .set(elementSelector.at(2), null)
@@ -122,6 +126,142 @@ class ElementOfSelectorDelayedResolutionTest {
         assertThat(result.getAbcElements1()).hasSize(SIZE);
         assertThatGraph(result)
                 .hasValuesOfTypeEqualToExactlyIn(StringsAbc.class, null, "abcElements1[0,2,3]");
+    }
+
+    @Test
+    void originCanFeedBothItsOwnListAndAnEarlierSibling() {
+        final TargetSelector origin = elementOf(AbcListPairRecord::right).first().field(StringsAbc::getB);
+        final TargetSelector destination = elementOf(all(List.class)).first().field(StringsAbc::getA);
+
+        final AbcListPairRecord result = Instancio.of(AbcListPairRecord.class)
+                .set(origin, "source")
+                .assign(valueOf(origin).to(destination))
+                .create();
+
+        assertThat(result.left().get(0).getA()).isEqualTo("source");
+        assertThat(result.right().get(0).getA()).isEqualTo("source");
+    }
+
+    @Test
+    void originCanFeedBothItsOwnListAndALaterSibling() {
+        final TargetSelector origin = elementOf(AbcListPairRecord::left).first().field(StringsAbc::getB);
+        final TargetSelector destination = elementOf(all(List.class)).first().field(StringsAbc::getA);
+
+        final AbcListPairRecord result = Instancio.of(AbcListPairRecord.class)
+                .set(origin, "source")
+                .assign(valueOf(origin).to(destination))
+                .create();
+
+        assertThat(result.left().get(0).getA()).isEqualTo("source");
+        assertThat(result.right().get(0).getA()).isEqualTo("source");
+    }
+
+    @Test
+    void backwardAssignmentBetweenSiblingsWaitsForEachParentsOwnOrigin() {
+        final TargetSelector origin = elementOf(AbcListPairRecord::right).first().field(StringsAbc::getB);
+        final TargetSelector destination = elementOf(AbcListPairRecord::left).first().field(StringsAbc::getA);
+
+        final List<AbcListPairRecord> results = Instancio.ofList(AbcListPairRecord.class)
+                .size(2)
+                .generate(origin, gen -> gen.emit().items("first", "second"))
+                .assign(valueOf(origin).to(destination))
+                .create();
+
+        assertThat(results).extracting(parent -> parent.left().get(0).getA()).containsExactly("first", "second");
+    }
+
+    @Test
+    void originResolvedAfterItsListIsCompleteIsSharedOnlyWithinItsParent() {
+        record Parent(List<StringsAbc> rows, String source) {}
+
+        final TargetSelector middle = elementOf(Parent::rows).first().field(StringsAbc::getB);
+        final TargetSelector destination = elementOf(Parent::rows).last().field(StringsAbc::getA);
+
+        final List<Parent> results = Instancio.ofList(Parent.class)
+                .size(2)
+                .generate(field(Parent::source), gen -> gen.emit().items("first", "second"))
+                .assign(valueOf(Parent::source).to(middle), valueOf(middle).to(destination))
+                .create();
+
+        assertThat(results).extracting(parent -> parent.rows.get(SIZE - 1).getA()).containsExactly("first", "second");
+    }
+
+    @Test
+    void nestedOriginCanFeedADestinationOutsideItsImmediateParent() {
+        record Group(List<StringsAbc> source) {}
+        record Parent(List<Group> groups, List<StringsAbc> target) {}
+
+        final TargetSelector origin = elementOf(Group::source).first().field(StringsAbc::getB);
+        final TargetSelector destination = elementOf(Parent::target).first().field(StringsAbc::getA);
+
+        final Parent result = Instancio.of(Parent.class)
+                .size(field(Parent::groups), 1)
+                .set(origin, "source")
+                .assign(valueOf(origin).to(destination))
+                .create();
+
+        assertThat(result.target.get(0).getA()).isEqualTo("source");
+    }
+
+    @Test
+    void lastRootElementCanFeedNestedDestinationsInEveryElement() {
+        record Row(List<String> copies, String source) {}
+
+        final TargetSelector origin = elementOf(root()).last().field(Row::source);
+        final TargetSelector destination = elementOf(Row::copies).first();
+
+        final List<Row> rows = Instancio.ofList(Row.class)
+                .size(2)
+                .set(origin, "last")
+                .assign(valueOf(origin).to(destination))
+                .create();
+
+        assertThat(rows).extracting(row -> row.copies.get(0)).containsExactly("last", "last");
+    }
+
+    @Test
+    void nestedDestinationsWaitForTheirOwnParentsOrigin() {
+        record Parent(List<ListString> groups, List<String> sources) {}
+
+        final TargetSelector origin = elementOf(Parent::sources).first();
+        final TargetSelector destination = elementOf(ListString::getList).first();
+
+        final List<Parent> results = Instancio.ofList(Parent.class)
+                .size(2)
+                .size(field(Parent::groups), 1)
+                .generate(origin, gen -> gen.emit().items("first", "second"))
+                .assign(valueOf(origin).to(destination))
+                .create();
+
+        assertThat(results).extracting(parent -> parent.groups.get(0).getList().get(0))
+                .containsExactly("first", "second");
+    }
+
+    @Test
+    void delayedSiblingListsRetainTheirOriginsUntilTheRootTriggerIsAvailable() {
+        record Copy(String value, String trigger) {}
+
+        @Data
+        class Row {
+            List<String> source = List.of();
+            List<Copy> target = List.of();
+        }
+
+        record Table(List<Row> rows, String trigger) {}
+
+        final TargetSelector origin = elementOf(Row::getSource).first();
+        final TargetSelector destination = elementOf(Row::getTarget).first().field(Copy::value);
+
+        final Table table = Instancio.of(Table.class)
+                .size(field(Table::rows), 2)
+                .size(field(Row::getSource), 1)
+                .size(field(Row::getTarget), 1)
+                .generate(origin, gen -> gen.emit().items("first", "second"))
+                .assign(valueOf(origin).to(destination), valueOf(Table::trigger).to(Copy::trigger))
+                .create();
+
+        assertThat(table.rows).extracting(row -> row.getTarget().get(0))
+                .containsExactly(new Copy("first", table.trigger), new Copy("second", table.trigger));
     }
 
     @Test

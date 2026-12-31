@@ -15,12 +15,12 @@
  */
 package org.instancio.internal.generation;
 
-import org.instancio.TargetSelector;
 import org.instancio.documentation.VisibleForTesting;
 import org.instancio.internal.assignment.InternalAssignment;
 import org.instancio.internal.context.ModelContext;
 import org.instancio.internal.generator.GeneratorResult;
 import org.instancio.internal.nodes.InternalNode;
+import org.instancio.internal.selectors.ElementFrameStack;
 import org.instancio.internal.selectors.ElementOfDescriptor;
 import org.instancio.internal.selectors.PredicateSelectorImpl;
 import org.instancio.internal.util.Sonar;
@@ -28,37 +28,75 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.IdentityHashMap;
-import java.util.Iterator;
-import java.util.Map;
+
+import static java.util.Objects.requireNonNull;
 
 /**
- * A store for keeping track of generated values for destination
- * selectors of assignments.
+ * Stores generated origins for the assignments that depend on them.
  */
 public class AssignmentObjectStore implements GenerationListener {
     private static final Logger LOG = LoggerFactory.getLogger(AssignmentObjectStore.class);
-    private static final GeneratorResult UNRESOLVED_RESULT = GeneratorResult.unresolvedResult();
 
-    // A map containing "scope" objects as keys, and a Map of destination
-    // selectors to generated objects as values.
-    private final Map<Object, Map<TargetSelector, GeneratorResult>> objectStore = new IdentityHashMap<>();
-    private final Deque<Object> scopes = new ArrayDeque<>();
+    // Delayed fields retain their original scope, even when retried from another element.
+    public static final class Scope {
+        private final @Nullable Scope parent;
+        private final @Nullable InternalNode container;
+        private @Nullable IdentityHashMap<InternalAssignment, GeneratorResult> values;
 
-    // Persistent store for elementOf-priority destinations. Survives element scope
-    // exits so a value generated outside an element scope can be consumed within it
-    // (e.g. an origin in one container feeding a destination in a sibling/nested one)
-    private final Map<TargetSelector, GeneratorResult> crossElementStore = new IdentityHashMap<>();
+        private Scope(@Nullable final Scope parent, @Nullable final InternalNode container) {
+            this.container = container;
+            this.parent = parent;
+        }
+
+        private Scope parentScope() {
+            return requireNonNull(parent);
+        }
+
+        private void put(final InternalAssignment assignment, final GeneratorResult result) {
+            if (values == null) {
+                values = new IdentityHashMap<>(2);
+            }
+            values.put(assignment, result);
+        }
+
+        @Nullable
+        private GeneratorResult get(final InternalAssignment assignment) {
+            return values == null ? null : values.get(assignment);
+        }
+
+        // Stop at the nearest common enclosing container, even if it has no
+        // value yet. Looking farther up could pick up a previous row's origin.
+        @Nullable
+        @SuppressWarnings("ReferenceEquality")
+        private GeneratorResult getShared(final InternalAssignment assignment, final InternalNode originContainer) {
+            InternalNode ancestor = originContainer.getParent();
+            Scope current = parentScope();
+            while (current.container != null) {
+                final InternalNode enclosing = current.container;
+                while (ancestor != null && ancestor.getDepth() > enclosing.getDepth()) {
+                    ancestor = ancestor.getParent();
+                }
+                if (ancestor == enclosing) { //NOPMD reference equality intended
+                    break;
+                }
+                current = current.parentScope();
+            }
+            return current.get(assignment);
+        }
+    }
 
     private final ModelContext context;
+    private Scope scope = new Scope(null, null);
+
+    // Only node metadata is shared globally. Values belong to the individual
+    // scope instances, which can outlive their containers during delayed writes.
+    private @Nullable IdentityHashMap<InternalAssignment, InternalNode> originContainers;
 
     private boolean hasNewValues;
 
     private AssignmentObjectStore(final ModelContext context) {
         this.context = context;
-        enterScope(); // root object's scope
     }
 
     public static AssignmentObjectStore create(final ModelContext context) {
@@ -73,87 +111,75 @@ public class AssignmentObjectStore implements GenerationListener {
         return tmp;
     }
 
-    public void enterScope() {
-        final Object scope = new Object();
-        scopes.addLast(scope);
+    public Scope currentScope() {
+        return scope;
+    }
+
+    public void restoreScope(final Scope captured) {
+        scope = captured;
+    }
+
+    public void enterScope(final InternalNode container) {
+        scope = new Scope(scope, container);
     }
 
     public void exitScope() {
-        final Object scope = scopes.removeLast();
-        objectStore.remove(scope);
-    }
-
-    /**
-     * Clears cross-element values whose destination targets {@code containerNode},
-     * called once a container instance has finished its elements. They have
-     * already been consumed within this instance, so dropping them stops the next
-     * instance of the <i>same</i> container from reusing a stale value instead of
-     * waiting for its own origin. Values for a <i>different</i> (sibling or nested)
-     * container don't match and are retained for when that container is generated.
-     */
-    public void clearCrossElementValuesFor(final InternalNode containerNode) {
-        if (crossElementStore.isEmpty()) {
-            return;
-        }
-        final Iterator<TargetSelector> it = crossElementStore.keySet().iterator();
-        while (it.hasNext()) {
-            final ElementOfDescriptor eod =
-                    ((PredicateSelectorImpl) it.next()).getElementOfDescriptor();
-
-            if (eod != null && eod.matchesContainer(containerNode)) {
-                it.remove();
-            }
-        }
+        scope = scope.parentScope();
     }
 
     @Override
     public void objectCreated(final InternalNode node, final GeneratorResult result) {
         for (InternalAssignment assignment : context.getAssignmentsFrom(node)) {
-            final TargetSelector destination = assignment.getDestination();
-            if (destination instanceof PredicateSelectorImpl ps && ps.isElementOfPriority()) {
-                crossElementStore.put(destination, result);
-                hasNewValues = true;
-                LOG.trace("Added (cross-element) {} for {}", result, destination);
-            } else {
-                putValue(destination, result);
-                LOG.trace("Added {} for {}", result, destination);
+            scope.put(assignment, result);
+            hasNewValues = true;
+            LOG.trace("Added {} for {}", result, assignment);
+
+            final InternalNode container = scope.container;
+            if (container != null && originDescriptor(assignment) != null) {
+                if (originContainers == null) {
+                    originContainers = new IdentityHashMap<>(2);
+                }
+                originContainers.put(assignment, container);
+                for (Scope current = scope.parent; current != null; current = current.parent) {
+                    current.put(assignment, result);
+                }
+                LOG.trace("Shared {} across elements for {}", result, assignment);
             }
         }
     }
 
     @Nullable
-    public GeneratorResult getValue(final TargetSelector destination) {
-        final GeneratorResult crossResult = crossElementStore.get(destination);
-        if (crossResult != null) {
-            return crossResult;
+    private static ElementOfDescriptor originDescriptor(final InternalAssignment assignment) {
+        return ((PredicateSelectorImpl) assignment.getOrigin()).getElementOfDescriptor();
+    }
+
+    @Nullable
+    public GeneratorResult getValue(final InternalAssignment assignment) {
+        final GeneratorResult local = scope.get(assignment);
+        if (local != null) {
+            return local;
         }
 
-        final Iterator<Object> iter = scopes.descendingIterator();
+        final InternalNode container = originContainers == null ? null : originContainers.get(assignment);
+        if (container != null) {
+            // Only elementOf origins are shared, and their destinations match only within an element frame.
+            final ElementOfDescriptor origin = requireNonNull(originDescriptor(assignment));
+            final ElementFrameStack.Frame frame = requireNonNull(context.getElementFrameStack().peek());
 
-        while (iter.hasNext()) {
-            final Object scope = iter.next();
-            final Map<TargetSelector, GeneratorResult> destinationValues = objectStore.get(scope);
-
-            if (destinationValues == null) {
-                continue;
+            // Overlapping selectors must wait for this element's own origin.
+            if (origin.matchesFrame(frame)) {
+                return null;
             }
+            return scope.getShared(assignment, container);
+        }
 
-            final GeneratorResult result = destinationValues.get(destination);
+        for (Scope current = scope.parent; current != null; current = current.parent) {
+            final GeneratorResult result = current.get(assignment);
             if (result != null) {
                 return result;
             }
         }
-
         return null;
-    }
-
-    private void putValue(final TargetSelector selector, final GeneratorResult generatedValue) {
-        final Object scope = scopes.peekLast();
-        final Map<TargetSelector, GeneratorResult> destinationValues =
-                objectStore.computeIfAbsent(scope, k -> new IdentityHashMap<>());
-
-        destinationValues.put(selector, generatedValue);
-        hasNewValues = true;
     }
 
     //@formatter:off
@@ -162,11 +188,9 @@ public class AssignmentObjectStore implements GenerationListener {
     static final class NoopAssignmentObjectStore extends AssignmentObjectStore {
         NoopAssignmentObjectStore() { super(null); }
         @Override public boolean hasNewValues() { return false; }
-        @Override public void enterScope() { /* no-op */ }
+        @Override public void enterScope(InternalNode container) { /* no-op */ }
         @Override public void exitScope() { /* no-op */ }
-        @Override public void clearCrossElementValuesFor(InternalNode containerNode) { /* no-op */ }
         @Override public void objectCreated(InternalNode node, GeneratorResult result) { /* no-op */ }
-        @Override public GeneratorResult getValue(TargetSelector destination) { return UNRESOLVED_RESULT; }
     }
     //@formatter:on
 }

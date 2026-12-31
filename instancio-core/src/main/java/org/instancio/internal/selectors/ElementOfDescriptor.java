@@ -62,9 +62,15 @@ public record ElementOfDescriptor(
             final InternalNode node,
             final ElementFrameStack.@Nullable Frame frame) {
 
-        if (frame == null) {
+        if (frame == null || !matchesFrame(frame)) {
             return false;
         }
+        return innerNodePredicate == null
+                ? node.getParent() == frame.containerNode() //NOPMD reference equality intended
+                : innerNodePredicate.test(node);
+    }
+
+    public boolean matchesFrame(final ElementFrameStack.Frame frame) {
         final InternalNode containerNode = frame.containerNode();
         if (!matchesContainer(containerNode)) {
             return false;
@@ -76,13 +82,7 @@ public record ElementOfDescriptor(
                     "Indexed container expected, but got: %s", containerNode);
         }
 
-        if (elementIndexFilter != null
-                && !elementIndexFilter.contains(frame.index(), frame.containerSize())) {
-            return false;
-        }
-        return innerNodePredicate == null
-                ? node.getParent() == containerNode //NOPMD reference equality intended
-                : innerNodePredicate.test(node);
+        return elementIndexFilter == null || elementIndexFilter.contains(frame.index(), frame.containerSize());
     }
 
     public boolean matchesStatically(final InternalNode node) {

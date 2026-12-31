@@ -24,6 +24,7 @@ import org.instancio.ValueOf;
 import org.instancio.ValueOfOriginDestination;
 import org.instancio.generator.Generator;
 import org.instancio.generator.GeneratorSpec;
+import org.instancio.internal.ApiValidator;
 import org.jspecify.annotations.Nullable;
 
 import java.util.function.Supplier;
@@ -37,12 +38,13 @@ public class InternalValueOf implements ValueOf {
 
     @Override
     public ValueOfOriginDestination to(final TargetSelector destination) {
+        ApiValidator.validateAssignmentOrigin(target);
         return new InternalValueOfOriginDestination(target, destination);
     }
 
     @Override
     public <T, R> ValueOfOriginDestination to(final GetMethodSelector<T, R> destination) {
-        return new InternalValueOfOriginDestination(target, Select.field(destination));
+        return to(Select.field(destination));
     }
 
     @Override
