@@ -26,7 +26,7 @@ import static java.lang.String.format;
 
 public final class InternalCsvFormatOptions implements FormatOptionsProvider.FormatOptions {
 
-    private final String commentPrefix;
+    private final @Nullable String commentPrefix;
     private final char delimiter;
     private final FeedDataTrim feedDataTrim;
 
@@ -49,6 +49,7 @@ public final class InternalCsvFormatOptions implements FormatOptionsProvider.For
         return delimiter;
     }
 
+    @Nullable
     String getCommentPrefix() {
         return commentPrefix;
     }
@@ -66,10 +67,9 @@ public final class InternalCsvFormatOptions implements FormatOptionsProvider.For
     }
 
     public static final class Builder implements CsvFormatOptions {
-        private static final String DEFAULT_COMMENT_PREFIX = "#";
         private static final char DEFAULT_DELIMITER = ',';
 
-        private String commentPrefix = DEFAULT_COMMENT_PREFIX;
+        private @Nullable String commentPrefix;
         private char delimiter = DEFAULT_DELIMITER;
         private @Nullable FeedDataTrim feedDataTrim;
 
