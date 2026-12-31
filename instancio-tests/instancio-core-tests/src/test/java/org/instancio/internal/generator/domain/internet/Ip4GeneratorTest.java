@@ -19,6 +19,8 @@ import org.instancio.exception.InstancioApiException;
 import org.instancio.internal.generator.AbstractGeneratorTestTemplate;
 import org.instancio.test.support.util.Constants;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -81,6 +83,24 @@ class Ip4GeneratorTest extends AbstractGeneratorTestTemplate<String, Ip4Generato
     @Test
     void fromCidrInvalidValue() {
         final String badInput = "foo";
+        generator.fromCidr(badInput);
+
+        assertThatThrownBy(() -> generator.generate(random))
+                .isExactlyInstanceOf(InstancioApiException.class)
+                .hasMessageContaining("error generating IPv4 address from: '%s'", badInput);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "192.168.1.0/33",
+            "192.168.1.0/-1",
+            "192.168.1.256/24",
+            "192.168.1.-1/24",
+            "192.168.1/24",
+            "192.168.1.0.1/24",
+            "192.168.1.0/24/extra"
+    })
+    void fromCidrOutOfRangeValue(final String badInput) {
         generator.fromCidr(badInput);
 
         assertThatThrownBy(() -> generator.generate(random))
